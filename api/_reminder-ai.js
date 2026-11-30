@@ -30,15 +30,27 @@ Respond with JSON only, no markdown:
 {"date": "YYYY-MM-DD" or null, "rule": "under 8 words: what you understood, e.g. 'week after Diwali'"}`
 }
 
-/** Validate Claude's answer: a well-formed date after today, or null. */
+/**
+ * Validate Claude's answer: a well-formed date after today, or null.
+ * The JSON is pulled from anywhere in the reply — a model that says "Here you
+ * go: {...}" or wraps it in a fence must not read as "no date". When nothing
+ * parses, `unreadable` is set so the caller can say so instead of claiming
+ * Claude found no date (first live call, 2026-11-30, came back exactly that way).
+ */
 export function cleanReminderAnswer(raw, today) {
-  const jsonText = String(raw || '').trim().replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '').trim()
+  const text = String(raw || '')
+  const match = text.match(/\{[\s\S]*\}/)
   let parsed
-  try { parsed = JSON.parse(jsonText) } catch { return { date: null, rule: '' } }
+  try { parsed = JSON.parse(match ? match[0] : text) } catch { return { date: null, rule: '', unreadable: true } }
   const date = typeof parsed?.date === 'string' && ISO.test(parsed.date) && parsed.date > today
     && !Number.isNaN(new Date(parsed.date + 'T12:00:00Z').getTime())
     ? parsed.date : null
   return { date, rule: String(parsed?.rule || '').slice(0, 80) }
+}
+
+/** The reply's text, wherever the first text block sits in `content`. */
+export function replyText(message) {
+  return (message?.content || []).filter(b => b?.type === 'text').map(b => b.text).join('\n')
 }
 
 export async function handleParseReminder(req, res, anthropic) {
@@ -50,10 +62,15 @@ export async function handleParseReminder(req, res, anthropic) {
   try {
     const message = await anthropic.messages.create({
       model: MODEL,
-      max_tokens: 150,
+      max_tokens: 400,
       messages: [{ role: 'user', content: reminderPrompt(text, today) }]
     })
-    const answer = cleanReminderAnswer(message.content?.[0]?.text, today)
+    const raw = replyText(message)
+    const answer = cleanReminderAnswer(raw, today)
+    if (answer.unreadable) {
+      console.error('parse_reminder: unreadable reply', message.stop_reason, raw.slice(0, 300))
+      return res.status(200).json({ success: true, ...answer, stop_reason: message.stop_reason, raw: raw.slice(0, 200) })
+    }
     return res.status(200).json({ success: true, ...answer })
   } catch (error) {
     console.error('parse_reminder error:', error)

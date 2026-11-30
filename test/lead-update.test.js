@@ -91,6 +91,14 @@ describe('cleanReminderAnswer (Claude fallback)', () => {
     expect(cleanReminderAnswer('{"date":"2026-11-01","rule":"x"}', '2026-11-28').date).toBe(null)
     expect(cleanReminderAnswer('{"date":"Jan 4","rule":"x"}', '2026-11-28').date).toBe(null)
     expect(cleanReminderAnswer('{"date":null,"rule":"no time given"}', '2026-11-28').date).toBe(null)
-    expect(cleanReminderAnswer('sorry, I cannot', '2026-11-28')).toEqual({ date: null, rule: '' })
+    expect(cleanReminderAnswer('sorry, I cannot', '2026-11-28')).toEqual({ date: null, rule: '', unreadable: true })
+    // JSON after a preamble still reads
+    expect(cleanReminderAnswer('Here you go:\n{"date":"2027-11-09","rule":"after Diwali"}', '2026-11-28').date).toBe('2027-11-09')
+  })
+
+  it('replyText takes text blocks wherever they sit', async () => {
+    const { replyText } = await import('../api/_reminder-ai.js')
+    expect(replyText({ content: [{ type: 'thinking', thinking: '…' }, { type: 'text', text: '{"date":null}' }] })).toBe('{"date":null}')
+    expect(replyText({})).toBe('')
   })
 })
