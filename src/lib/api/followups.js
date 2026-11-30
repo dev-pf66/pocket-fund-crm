@@ -214,6 +214,7 @@ export async function parseReminderWithAI(text) {
   let result
   try { result = await response.json() } catch { throw new Error(`Reminder reader unavailable (HTTP ${response.status})`) }
   if (!response.ok || !result.success) throw new Error(result.error || 'Could not read that')
+  if (result.unreadable) throw new Error('Claude replied but the answer could not be read')
   return { date: result.date || null, rule: result.rule || '' }
 }
 
