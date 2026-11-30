@@ -62,7 +62,10 @@ export async function handleParseReminder(req, res, anthropic) {
   try {
     const message = await anthropic.messages.create({
       model: MODEL,
-      max_tokens: 400,
+      // Generous on purpose: on a hard one ("after Diwali") the model reasons
+      // before answering, and at 400 it spent the whole budget there and
+      // returned no text at all (live, 2026-11-30, stop_reason max_tokens).
+      max_tokens: 2048,
       messages: [{ role: 'user', content: reminderPrompt(text, today) }]
     })
     const raw = replyText(message)
