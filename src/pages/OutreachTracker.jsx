@@ -8,12 +8,13 @@ import { useToast } from '../components/Toast'
 import { useSessionState } from '../hooks/useSessionState'
 import { dailyTargetOf, hasTarget } from '../lib/targets'
 import { istToday } from '../lib/dateUtils'
-import { parseCSVText, parseDateCell } from '../lib/csv'
-import { OUTREACH_STATUSES, normalizeOutreachStatus } from '../lib/outreachStatus'
+import { parseCSVText } from '../lib/csv'
+import { OUTREACH_STATUSES } from '../lib/outreachStatus'
 
 // Map free-text CSV values into the canonical dropdown keys the table uses.
 // Without this, a row that says "Cold Email" or "LinkedIn" would import as
 // the literal string and not match the filter / status dropdowns.
+// eslint-disable-next-line no-unused-vars -- unwired since the CSV-import/form rework; kept, not deleted (2026-11-30)
 function normalizeOutreachType(raw) {
   const v = String(raw || '').toLowerCase().trim()
   if (!v) return null
@@ -226,6 +227,7 @@ function OutreachTracker() {
     }
   }
 
+  // eslint-disable-next-line no-unused-vars -- unwired since the CSV-import/form rework; kept, not deleted (2026-11-30)
   async function handleAddOutreach() {
     if (!newOutreach.lead_name && !newOutreach.lead_id) {
       toast.warn('Please enter a lead name or select from dropdown')
@@ -591,6 +593,7 @@ function OutreachTracker() {
     }
   }
 
+  // eslint-disable-next-line no-unused-vars -- unwired since the CSV-import/form rework; kept, not deleted (2026-11-30)
   function handleLeadSelect(e) {
     const leadId = parseInt(e.target.value)
     if (!leadId) {
