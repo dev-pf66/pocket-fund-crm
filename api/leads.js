@@ -50,7 +50,9 @@ function authenticate(req) {
 // ─── Cursor helpers ───────────────────────────────────────────────────────────
 
 function encodeCursor({ updated_at, id }) {
-  return Buffer.from(JSON.stringify({ updated_at, id })).toString('base64url')
+  // Normalize to UTC Z form so +HH:00 timezone offsets don't corrupt the PostgREST filter
+  const at = updated_at ? new Date(updated_at).toISOString() : updated_at
+  return Buffer.from(JSON.stringify({ updated_at: at, id })).toString('base64url')
 }
 
 function decodeCursor(str) {
