@@ -1,32 +1,73 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { createLead } from '../lib/crm-api'
+import { createLead, updateLead, getLeads } from '../lib/crm-api'
+import { normalizeLinkedInUrl } from '../lib/linkedin'
 import { useApp } from '../App'
-import { Upload, X, Check, AlertCircle } from 'lucide-react'
+import { Upload, Check, AlertCircle } from 'lucide-react'
 import { useToast } from '../components/Toast'
 import { parseCSVText } from '../lib/csv'
 
-// Mirrors VARCHAR limits in supabase-crm-schema.sql so we fail soft on long
-// inputs instead of letting Postgres reject the row with a cryptic error.
 const FIELD_LIMITS = {
   name: 200,
   firm_name: 200,
   email: 255,
   phone: 50,
-  lead_type: 50
+  lead_type: 50,
+  lead_source: 100,
+  location: 200,
+}
+
+// Fields compared to decide create vs update vs skip (not CRM state like stage/outreach_stage)
+const COMPARABLE = [
+  'name', 'firm_name', 'email', 'phone', 'linkedin_url',
+  'lead_type', 'lead_source', 'deal_criteria', 'notes',
+  'location', 'fit_score', 'first_contact_date', 'message_content',
+]
+
+function normalizeStage(raw) {
+  if (!raw) return 'outreach'
+  const v = String(raw).toLowerCase().trim()
+  if (v === 'outreach' || v.includes('new lead') || v === 'new_lead') return 'outreach'
+  if (v === 'responded') return 'responded'
+  if (v === 'meeting_booked' || v.includes('meeting booked')) return 'meeting_booked'
+  if (v === 'warm_active' || v.includes('warm')) return 'warm_active'
+  if (v === 'client') return 'client'
+  if (v === 'reach_out_later' || v.includes('later')) return 'reach_out_later'
+  if (v === 'passed') return 'passed'
+  return 'outreach'
+}
+
+function normalizeOutreachStage(raw) {
+  if (!raw) return ''
+  const v = String(raw).toLowerCase().trim()
+  if (v === 'cold') return 'cold'
+  if (v === 'messaged') return 'messaged'
+  if (v.includes('follow') && v.includes('1') || v === 'followup_1') return 'followup_1'
+  if (v.includes('follow') && v.includes('2') || v === 'followup_2') return 'followup_2'
+  if (v === 'replied') return 'replied'
+  if (v === 'meeting') return 'meeting'
+  return ''
+}
+
+function hasChanged(existing, incoming) {
+  return COMPARABLE.some(field => {
+    const a = (existing[field] ?? '').toString().trim()
+    const b = (incoming[field] ?? '').toString().trim()
+    return a !== b && b !== ''
+  })
 }
 
 function ImportLeads() {
   const navigate = useNavigate()
-  const { currentPerson } = useApp()
+  const { currentPerson, people } = useApp()
   const { toast } = useToast()
   const [file, setFile] = useState(null)
   const [csvData, setCsvData] = useState([])
   const [headers, setHeaders] = useState([])
   const [mapping, setMapping] = useState({})
-  const [step, setStep] = useState(1) // 1=upload, 2=map, 3=preview, 4=importing, 5=complete
-  const [importing, setImporting] = useState(false)
-  const [results, setResults] = useState({ success: 0, failed: 0, errors: [] })
+  const [assignedToId, setAssignedToId] = useState('')
+  const [step, setStep] = useState(1)
+  const [results, setResults] = useState({ added: 0, updated: 0, unchanged: 0, skipped: 0, failed: 0, errors: [] })
 
   const fieldOptions = [
     { value: '', label: '-- Skip --' },
@@ -36,48 +77,49 @@ function ImportLeads() {
     { value: 'phone', label: 'Phone' },
     { value: 'linkedin_url', label: 'LinkedIn URL' },
     { value: 'lead_type', label: 'Lead Type' },
+    { value: 'lead_source', label: 'Lead Source' },
+    { value: 'stage', label: 'Stage' },
+    { value: 'outreach_stage', label: 'Outreach Stage' },
     { value: 'deal_criteria', label: 'Deal Criteria' },
-    { value: 'notes', label: 'Notes' }
+    { value: 'notes', label: 'Notes' },
+    { value: 'location', label: 'Location' },
+    { value: 'fit_score', label: 'Fit Score' },
+    { value: 'first_contact_date', label: 'First Contact Date' },
+    { value: 'message_content', label: 'Message Content' },
   ]
 
   function handleFileChange(e) {
     const selectedFile = e.target.files[0]
     if (!selectedFile) return
-
     if (!selectedFile.name.endsWith('.csv')) {
       toast.warn('Please upload a CSV file')
       return
     }
-
     setFile(selectedFile)
     parseCSV(selectedFile)
   }
 
-  function parseCSV(file) {
+  function parseCSV(selectedFile) {
     const reader = new FileReader()
     reader.onload = (e) => {
       const text = e.target.result
       const parsed = parseCSVText(text)
-
       if (parsed.length === 0) {
         toast.warn('CSV file is empty')
         return
       }
-
-      const headers = parsed[0].map(h => h.trim())
-      const rows = parsed.slice(1).map(values => {
-        return headers.reduce((obj, header, index) => {
-          obj[header] = (values[index] || '').trim()
+      const hdrs = parsed[0].map(h => h.trim())
+      const rows = parsed.slice(1).map(values =>
+        hdrs.reduce((obj, header, i) => {
+          obj[header] = (values[i] || '').trim()
           return obj
         }, {})
-      })
-
-      setHeaders(headers)
+      )
+      setHeaders(hdrs)
       setCsvData(rows)
 
-      // Auto-map obvious columns
       const autoMapping = {}
-      headers.forEach(header => {
+      hdrs.forEach(header => {
         const lower = header.toLowerCase()
         if (lower.includes('name') && !lower.includes('firm') && !lower.includes('company')) {
           autoMapping[header] = 'name'
@@ -89,30 +131,37 @@ function ImportLeads() {
           autoMapping[header] = 'phone'
         } else if (lower.includes('linkedin')) {
           autoMapping[header] = 'linkedin_url'
-        } else if (lower.includes('type')) {
+        } else if (lower === 'lead type' || lower === 'type') {
           autoMapping[header] = 'lead_type'
+        } else if (lower.includes('source')) {
+          autoMapping[header] = 'lead_source'
+        } else if (lower === 'outreach stage' || lower === 'outreach_stage') {
+          autoMapping[header] = 'outreach_stage'
+        } else if (lower === 'stage') {
+          autoMapping[header] = 'stage'
         } else if (lower.includes('criteria')) {
           autoMapping[header] = 'deal_criteria'
         } else if (lower.includes('note')) {
           autoMapping[header] = 'notes'
+        } else if (lower.includes('location') || lower.includes('city') || lower.includes('country')) {
+          autoMapping[header] = 'location'
+        } else if (lower.includes('fit') || lower === 'score') {
+          autoMapping[header] = 'fit_score'
+        } else if (lower.includes('first contact') || lower.includes('contact date')) {
+          autoMapping[header] = 'first_contact_date'
+        } else if (lower.includes('message')) {
+          autoMapping[header] = 'message_content'
         }
       })
-
       setMapping(autoMapping)
       setStep(2)
     }
-
-    reader.readAsText(file)
-  }
-
-  function handleMappingChange(csvHeader, fieldName) {
-    setMapping({ ...mapping, [csvHeader]: fieldName })
+    reader.readAsText(selectedFile)
   }
 
   function getMappedLeads() {
     return csvData.map(row => {
-      const lead = { stage: 'new_lead', created_by: currentPerson?.id }
-
+      const lead = {}
       Object.entries(mapping).forEach(([csvHeader, fieldName]) => {
         if (!fieldName) return
         const raw = row[csvHeader]
@@ -120,40 +169,124 @@ function ImportLeads() {
         const limit = FIELD_LIMITS[fieldName]
         lead[fieldName] = limit ? String(raw).slice(0, limit) : raw
       })
-
+      // Normalise stage values
+      if (lead.stage) lead.stage = normalizeStage(lead.stage)
+      if (lead.outreach_stage) lead.outreach_stage = normalizeOutreachStage(lead.outreach_stage)
+      // Parse fit_score as integer
+      if (lead.fit_score !== undefined) {
+        const parsed = parseInt(lead.fit_score, 10)
+        lead.fit_score = isNaN(parsed) ? undefined : Math.min(10, Math.max(0, parsed))
+      }
       return lead
-    }).filter(lead => lead.name) // Only include rows with a name
+    }).filter(lead => lead.name)
   }
 
   async function handleImport() {
     const leads = getMappedLeads()
-
     if (leads.length === 0) {
       toast.warn('No valid leads to import. Make sure you map the Name column.')
       return
     }
 
     setStep(4)
-    setImporting(true)
 
-    const results = { success: 0, failed: 0, errors: [] }
+    // Load all existing leads for dedup matching
+    let existingLeads = []
+    try {
+      existingLeads = await getLeads({}, null)
+    } catch (err) {
+      toast.error('Failed to load existing leads for deduplication')
+      setStep(3)
+      return
+    }
+
+    // Build dedup lookup maps
+    const byLinkedIn = new Map()
+    const byEmail = new Map()
+    const byNameFirm = new Map()
+    existingLeads.forEach(lead => {
+      if (lead.linkedin_url) {
+        const norm = normalizeLinkedInUrl(lead.linkedin_url)
+        if (norm) byLinkedIn.set(norm, lead)
+      }
+      if (lead.email) {
+        byEmail.set(lead.email.toLowerCase().trim(), lead)
+      }
+      if (lead.name && lead.firm_name) {
+        const key = `${lead.name.toLowerCase().trim()}|${lead.firm_name.toLowerCase().trim()}`
+        byNameFirm.set(key, lead)
+      }
+    })
+
+    const counts = { added: 0, updated: 0, unchanged: 0, skipped: 0, failed: 0, errors: [] }
+    const assignTo = assignedToId || currentPerson?.id
 
     for (const lead of leads) {
       try {
-        await createLead(lead, currentPerson?.id)
-        results.success++
-      } catch (error) {
-        results.failed++
-        results.errors.push(`${lead.name}: ${error.message}`)
+        // Find existing lead by priority: LinkedIn > email > name+firm
+        let existing = null
+        if (lead.linkedin_url) {
+          const norm = normalizeLinkedInUrl(lead.linkedin_url)
+          if (norm) existing = byLinkedIn.get(norm) || null
+        }
+        if (!existing && lead.email) {
+          existing = byEmail.get(lead.email.toLowerCase().trim()) || null
+        }
+        if (!existing && lead.name && lead.firm_name) {
+          const key = `${lead.name.toLowerCase().trim()}|${lead.firm_name.toLowerCase().trim()}`
+          existing = byNameFirm.get(key) || null
+        }
+
+        if (existing) {
+          if (hasChanged(existing, lead)) {
+            // Only update profile fields — preserve CRM state (stage, outreach_stage) unless CSV explicitly sets them
+            const updates = {}
+            COMPARABLE.forEach(f => {
+              if (lead[f] !== undefined && lead[f] !== '') updates[f] = lead[f]
+            })
+            if (lead.stage) updates.stage = lead.stage
+            if (lead.outreach_stage) updates.outreach_stage = lead.outreach_stage
+            await updateLead(existing.id, updates)
+            counts.updated++
+            // Update maps so later rows don't double-match
+            if (lead.linkedin_url) {
+              const norm = normalizeLinkedInUrl(lead.linkedin_url)
+              if (norm) byLinkedIn.set(norm, { ...existing, ...updates })
+            }
+          } else {
+            counts.unchanged++
+          }
+        } else {
+          const newLead = {
+            ...lead,
+            stage: lead.stage || 'outreach',
+            assigned_to: assignTo,
+          }
+          const created = await createLead(newLead, currentPerson?.id)
+          counts.added++
+          // Add to dedup maps so subsequent rows don't create duplicates
+          if (created?.linkedin_url) {
+            const norm = normalizeLinkedInUrl(created.linkedin_url)
+            if (norm) byLinkedIn.set(norm, created)
+          }
+          if (created?.email) byEmail.set(created.email.toLowerCase().trim(), created)
+          if (created?.name && created?.firm_name) {
+            const key = `${created.name.toLowerCase().trim()}|${created.firm_name.toLowerCase().trim()}`
+            byNameFirm.set(key, created)
+          }
+        }
+      } catch (err) {
+        counts.failed++
+        counts.errors.push(`${lead.name}: ${err.message}`)
       }
     }
 
-    setResults(results)
-    setImporting(false)
+    setResults(counts)
     setStep(5)
   }
 
   const mappedLeads = step >= 3 ? getMappedLeads() : []
+  const totalInCSV = csvData.length
 
   return (
     <div>
@@ -187,8 +320,9 @@ function ImportLeads() {
             <ul>
               <li>First row should contain column headers</li>
               <li>Required: Name column</li>
-              <li>Recommended: Firm Name, Email, Phone, LinkedIn URL</li>
-              <li>Example: Name, Firm, Email, Phone, LinkedIn, Type, Criteria</li>
+              <li>Recommended: Firm Name, Email, LinkedIn URL</li>
+              <li>Duplicate detection: LinkedIn URL → Email → Name + Firm</li>
+              <li>Re-uploading the same CSV will update changed fields, skip unchanged leads</li>
             </ul>
           </div>
         </div>
@@ -212,7 +346,7 @@ function ImportLeads() {
                 <div className="arrow">→</div>
                 <select
                   value={mapping[header] || ''}
-                  onChange={(e) => handleMappingChange(header, e.target.value)}
+                  onChange={(e) => setMapping({ ...mapping, [header]: e.target.value })}
                 >
                   {fieldOptions.map(opt => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -221,6 +355,23 @@ function ImportLeads() {
               </div>
             ))}
           </div>
+
+          {people && people.length > 1 && (
+            <div className="form-group" style={{ marginTop: '24px', maxWidth: '300px' }}>
+              <label>Assign new leads to</label>
+              <select
+                value={assignedToId}
+                onChange={(e) => setAssignedToId(e.target.value)}
+              >
+                <option value="">Myself ({currentPerson?.name})</option>
+                {people
+                  .filter(p => p.id !== currentPerson?.id)
+                  .map(p => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+              </select>
+            </div>
+          )}
 
           <div style={{ marginTop: '24px', display: 'flex', gap: '8px' }}>
             <button className="btn btn-primary" onClick={() => setStep(3)}>
@@ -238,7 +389,7 @@ function ImportLeads() {
         <div className="card">
           <h2>Preview Import</h2>
           <p style={{ marginBottom: '16px', color: 'var(--gray-600)' }}>
-            {mappedLeads.length} leads will be imported
+            {mappedLeads.length} leads ready · existing leads will be updated or skipped, not duplicated
           </p>
 
           <div className="preview-table-container">
@@ -248,7 +399,7 @@ function ImportLeads() {
                   <th>Name</th>
                   <th>Firm</th>
                   <th>Email</th>
-                  <th>Phone</th>
+                  <th>LinkedIn</th>
                   <th>Type</th>
                 </tr>
               </thead>
@@ -258,7 +409,7 @@ function ImportLeads() {
                     <td>{lead.name}</td>
                     <td>{lead.firm_name || '-'}</td>
                     <td>{lead.email || '-'}</td>
-                    <td>{lead.phone || '-'}</td>
+                    <td>{lead.linkedin_url ? '✓' : '-'}</td>
                     <td>{lead.lead_type || '-'}</td>
                   </tr>
                 ))}
@@ -288,7 +439,7 @@ function ImportLeads() {
           <div className="importing-state">
             <div className="spinner"></div>
             <h3>Importing leads...</h3>
-            <p>{results.success} of {csvData.length} imported</p>
+            <p>Processing {totalInCSV} rows...</p>
           </div>
         </div>
       )}
@@ -298,28 +449,29 @@ function ImportLeads() {
         <div className="card import-card">
           <div className="import-results">
             {results.failed === 0 ? (
-              <>
-                <Check size={64} color="#22c55e" />
-                <h2>Import Complete! ✓</h2>
-                <p>Successfully imported {results.success} leads</p>
-              </>
+              <Check size={64} color="#22c55e" />
             ) : (
-              <>
-                <AlertCircle size={64} color="#f59e0b" />
-                <h2>Import Finished</h2>
-                <p>
-                  ✓ {results.success} succeeded<br />
-                  ✗ {results.failed} failed
-                </p>
-                {results.errors.length > 0 && (
-                  <div className="error-list">
-                    <h4>Errors:</h4>
-                    {results.errors.slice(0, 5).map((err, idx) => (
-                      <div key={idx} className="error-item">{err}</div>
-                    ))}
-                  </div>
-                )}
-              </>
+              <AlertCircle size={64} color="#f59e0b" />
+            )}
+            <h2>Import Complete</h2>
+            <div style={{ textAlign: 'left', margin: '16px auto', maxWidth: '280px' }}>
+              <p>✓ {results.added} new lead{results.added !== 1 ? 's' : ''} added</p>
+              <p>↑ {results.updated} lead{results.updated !== 1 ? 's' : ''} updated</p>
+              <p>= {results.unchanged} unchanged (already up to date)</p>
+              {results.skipped > 0 && <p>⊘ {results.skipped} skipped (no name)</p>}
+              {results.failed > 0 && <p>✗ {results.failed} failed</p>}
+              <p style={{ marginTop: '8px', color: 'var(--gray-500)', fontSize: '13px' }}>
+                {totalInCSV} total rows in CSV
+              </p>
+            </div>
+
+            {results.errors.length > 0 && (
+              <div className="error-list">
+                <h4>Errors:</h4>
+                {results.errors.slice(0, 5).map((err, idx) => (
+                  <div key={idx} className="error-item">{err}</div>
+                ))}
+              </div>
             )}
 
             <button
