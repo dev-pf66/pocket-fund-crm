@@ -30,9 +30,12 @@ The key is stored in the `CRM_API_KEY` Vercel environment variable.
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| `GET` | [`/api/leads`](#get-apileads) | API key | List leads (filterable) |
-| `GET` | [`/api/leads?id=`](#get-apileadsid123) | API key | Get single lead by ID |
+| `GET` | [`/api/leads`](#get-apileads) | API key | List leads (filterable, paginated) |
+| `GET` | [`/api/leads?id=`](#get-apileadsid123) | API key | Get single lead by ID (tags embedded) |
+| `GET` | [`/api/leads?action=tags`](#get-apileadsactiontags) | API key | Batch fetch tags for multiple leads |
+| `GET` | [`/api/leads?action=export`](#get-apileadsactionexport) | API key | Bulk export leads + tags + activities |
 | `POST` | [`/api/leads`](#post-apileads) | API key | Create a new lead |
+| `PATCH` | [`/api/leads?id=`](#patch-apileadsidx) | API key | Update an existing lead |
 | `GET` | [`/api/activities`](#get-apiactivities) | API key | List lead activities |
 | `GET` | [`/api/analytics`](#get-apianalytics) | API key | Pipeline analytics & conversion rates |
 | `POST` | [`/api/analyze-transcript`](#post-apianalyze-transcript) | API key | AI analysis of a sales call transcript |
@@ -50,7 +53,7 @@ The key is stored in the `CRM_API_KEY` Vercel environment variable.
 
 ### GET /api/leads
 
-List leads with optional filters. Returns newest first.
+List leads with optional filters. Returns newest-updated first.
 
 **Query Parameters:**
 
@@ -58,9 +61,38 @@ List leads with optional filters. Returns newest first.
 |-------|------|---------|-------------|
 | `stage` | string | — | Filter by pipeline stage |
 | `lead_type` | string | — | Filter by lead type |
-| `limit` | integer | `100` | Max results to return |
+| `tag` | string | — | Filter to leads with this tag name (case-insensitive) |
+| `tag_id` | uuid | — | Filter to leads with this tag ID |
+| `updated_since` | ISO timestamp | — | Only leads updated at or after this time (incremental sync) |
+| `tags_updated_since` | ISO timestamp | — | Only leads that had a tag assigned after this time |
+| `include_tags` | `1` | — | Embed a `tags` array in every lead object |
+| `search` | string | — | Search across name, firm_name, email (case-insensitive) |
+| `after` | cursor string | — | Opaque pagination cursor from a previous `next_cursor` |
+| `limit` | integer | `100` | Results per page, 1–10000 (no hard cap) |
 
-**Example:**
+**Example — incremental sync (pull only what changed since last run):**
+```bash
+curl -H "x-api-key: YOUR_KEY" \
+  "https://pocket-fund-crm.vercel.app/api/leads?updated_since=2026-01-01T00:00:00Z&include_tags=1"
+```
+
+**Example — paginate through all leads:**
+```bash
+# Page 1
+curl -H "x-api-key: YOUR_KEY" \
+  "https://pocket-fund-crm.vercel.app/api/leads?limit=500&include_tags=1"
+# Page 2 — use next_cursor from the previous response
+curl -H "x-api-key: YOUR_KEY" \
+  "https://pocket-fund-crm.vercel.app/api/leads?limit=500&include_tags=1&after=<next_cursor>"
+```
+
+**Example — filter by tag:**
+```bash
+curl -H "x-api-key: YOUR_KEY" \
+  "https://pocket-fund-crm.vercel.app/api/leads?tag=search-fund&include_tags=1"
+```
+
+**Example (original):**
 ```bash
 curl -H "x-api-key: YOUR_KEY" \
   "https://pocket-fund-crm.vercel.app/api/leads?stage=warm_lead&lead_type=PE%20Firm&limit=10"
@@ -71,6 +103,8 @@ curl -H "x-api-key: YOUR_KEY" \
 {
   "success": true,
   "count": 2,
+  "has_more": false,
+  "next_cursor": null,
   "data": [
     {
       "id": 33,
@@ -154,6 +188,113 @@ curl -H "x-api-key: YOUR_KEY" \
 ```json
 { "success": false, "error": "Lead not found" }
 ```
+
+---
+
+### GET /api/leads?action=tags
+
+Batch-fetch tags for up to **500** leads in a single round trip. Use this instead of calling `GET /api/leads?id=X` once per lead when you only need tags.
+
+**Query Parameters:**
+
+| Param | Type | Required | Description |
+|-------|------|----------|-------------|
+| `ids` | string | **Yes** | Comma-separated lead IDs |
+
+**Example:**
+```bash
+curl -H "x-api-key: YOUR_KEY" \
+  "https://pocket-fund-crm.vercel.app/api/leads?action=tags&ids=1,2,3,4"
+```
+
+**200 Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "1": [{ "id": "uuid-a", "name": "search-fund" }],
+    "2": [],
+    "3": [{ "id": "uuid-b", "name": "pe-firm" }, { "id": "uuid-c", "name": "warm" }],
+    "4": []
+  }
+}
+```
+
+Every requested ID is present in the map (empty array if the lead has no tags).
+
+---
+
+### GET /api/leads?action=export
+
+Bulk export of all leads merged with their tags and activity history in one call.
+
+**Query Parameters:**
+
+| Param | Type | Default | Description |
+|-------|------|---------|-------------|
+| `format` | `json` \| `csv` | `json` | Output format |
+| `updated_since` | ISO timestamp | — | Export only leads changed since this time |
+
+**Example — full JSON export:**
+```bash
+curl -H "x-api-key: YOUR_KEY" \
+  "https://pocket-fund-crm.vercel.app/api/leads?action=export"
+```
+
+**Example — incremental CSV export:**
+```bash
+curl -H "x-api-key: YOUR_KEY" \
+  "https://pocket-fund-crm.vercel.app/api/leads?action=export&format=csv&updated_since=2026-06-01T00:00:00Z" \
+  -o leads-delta.csv
+```
+
+**200 Response (JSON):**
+```json
+{
+  "success": true,
+  "exported_at": "2026-12-01T10:00:00.000Z",
+  "count": 1600,
+  "activity_count": 4200,
+  "leads": [
+    {
+      "id": 1,
+      "name": "Jane Smith",
+      "tags": [{ "id": "uuid-a", "name": "search-fund" }],
+      "tags_csv": "search-fund",
+      "activity_count": 3,
+      "activities": [{ "id": 10, "activity_type": "call", ... }],
+      ...
+    }
+  ]
+}
+```
+
+CSV columns: `id, name, firm_name, email, phone, linkedin_url, lead_type, lead_source, stage, outreach_stage, fit_score, location, deal_criteria, notes, tags_csv, first_contact_date, last_activity_date, last_activity_type, activity_count, lead_score, needs_sample_deals, next_follow_up_date, reach_out_later_date, aum, investment_thesis, assigned_to, created_at, updated_at`
+
+---
+
+### PATCH /api/leads?id=X
+
+Update an existing lead. Only the fields you send are changed.
+
+**Headers:**
+```
+x-api-key: YOUR_KEY
+Content-Type: application/json
+```
+
+**Example:**
+```bash
+curl -X PATCH \
+  -H "x-api-key: YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"stage": "warm_lead", "notes": "Followed up, positive response"}' \
+  "https://pocket-fund-crm.vercel.app/api/leads?id=34"
+```
+
+**200 Response:** full updated lead object (same shape as POST 201).
+
+**404 Response:** `{ "success": false, "error": "Lead not found" }`
 
 ---
 
