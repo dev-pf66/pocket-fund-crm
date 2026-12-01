@@ -31,7 +31,8 @@ export function nameFromLinkedInUrl(url) {
 export function normalizeLinkedInUrl(url) {
   try {
     const u = new URL(url)
-    const host = u.hostname.toLowerCase().replace(/^www\./, '')
+    // Strip www. and m. subdomains so mobile and desktop URLs match
+    const host = u.hostname.toLowerCase().replace(/^(www\.|m\.)/, '')
     const path = u.pathname.replace(/\/$/, '')
     return `https://${host}${path}`.toLowerCase()
   } catch {

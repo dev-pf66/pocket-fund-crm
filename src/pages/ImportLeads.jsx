@@ -1,17 +1,18 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { createLead, updateLead, getLeads } from '../lib/crm-api'
+import { createLead, updateLead, getLeads, cacheClear } from '../lib/crm-api'
 import { normalizeLinkedInUrl } from '../lib/linkedin'
 import { useApp } from '../App'
 import { Upload, Check, AlertCircle } from 'lucide-react'
 import { useToast } from '../components/Toast'
-import { parseCSVText } from '../lib/csv'
+import { parseCSVText, parseDateCell } from '../lib/csv'
 
 const FIELD_LIMITS = {
   name: 200,
   firm_name: 200,
   email: 255,
   phone: 50,
+  linkedin_url: 500,
   lead_type: 50,
   lead_source: 100,
   location: 200,
@@ -24,17 +25,20 @@ const COMPARABLE = [
   'location', 'fit_score', 'first_contact_date', 'message_content',
 ]
 
+// Maps CSV stage strings to the actual stage keys used by the Pipeline board.
+// Board columns: new_lead, cold_outreach, responded, warm_lead, active_conversation, client
 function normalizeStage(raw) {
-  if (!raw) return 'outreach'
+  if (!raw) return 'new_lead'
   const v = String(raw).toLowerCase().trim()
-  if (v === 'outreach' || v.includes('new lead') || v === 'new_lead') return 'outreach'
+  if (v === 'new_lead' || v.includes('new lead')) return 'new_lead'
+  if (v === 'cold_outreach' || v === 'cold outreach' || v === 'outreach') return 'cold_outreach'
   if (v === 'responded') return 'responded'
-  if (v === 'meeting_booked' || v.includes('meeting booked')) return 'meeting_booked'
-  if (v === 'warm_active' || v.includes('warm')) return 'warm_active'
+  if (v === 'warm_lead' || v === 'warm lead' || v.includes('warm')) return 'warm_lead'
+  if (v === 'active_conversation' || v.includes('active') || v.includes('meeting')) return 'active_conversation'
   if (v === 'client') return 'client'
-  if (v === 'reach_out_later' || v.includes('later')) return 'reach_out_later'
   if (v === 'passed') return 'passed'
-  return 'outreach'
+  if (v === 'reach_out_later' || v.includes('later')) return 'reach_out_later'
+  return 'new_lead'
 }
 
 function normalizeOutreachStage(raw) {
@@ -42,18 +46,23 @@ function normalizeOutreachStage(raw) {
   const v = String(raw).toLowerCase().trim()
   if (v === 'cold') return 'cold'
   if (v === 'messaged') return 'messaged'
-  if (v.includes('follow') && v.includes('1') || v === 'followup_1') return 'followup_1'
-  if (v.includes('follow') && v.includes('2') || v === 'followup_2') return 'followup_2'
-  if (v === 'replied') return 'replied'
+  if (v === 'followup_1' || v === 'follow-up 1' || v === 'follow up 1') return 'followup_1'
+  if (v === 'followup_2' || v === 'follow-up 2' || v === 'follow up 2') return 'followup_2'
+  if (v === 'replied' || v === 'reply') return 'replied'
   if (v === 'meeting') return 'meeting'
   return ''
 }
 
 function hasChanged(existing, incoming) {
   return COMPARABLE.some(field => {
-    const a = (existing[field] ?? '').toString().trim()
-    const b = (incoming[field] ?? '').toString().trim()
-    return a !== b && b !== ''
+    let a = (existing[field] ?? '').toString().trim()
+    let b = (incoming[field] ?? '').toString().trim()
+    // Normalize date fields: DB may store full ISO timestamp, CSV has date-only
+    if (field === 'first_contact_date') {
+      a = a.slice(0, 10)
+      b = b.slice(0, 10)
+    }
+    return b !== '' && a !== b
   })
 }
 
@@ -172,10 +181,14 @@ function ImportLeads() {
       // Normalise stage values
       if (lead.stage) lead.stage = normalizeStage(lead.stage)
       if (lead.outreach_stage) lead.outreach_stage = normalizeOutreachStage(lead.outreach_stage)
-      // Parse fit_score as integer
+      // Parse fit_score as integer 0–10
       if (lead.fit_score !== undefined) {
         const parsed = parseInt(lead.fit_score, 10)
         lead.fit_score = isNaN(parsed) ? undefined : Math.min(10, Math.max(0, parsed))
+      }
+      // Normalise date to ISO YYYY-MM-DD so Postgres accepts it
+      if (lead.first_contact_date) {
+        lead.first_contact_date = parseDateCell(lead.first_contact_date) || undefined
       }
       return lead
     }).filter(lead => lead.name)
@@ -190,7 +203,8 @@ function ImportLeads() {
 
     setStep(4)
 
-    // Load all existing leads for dedup matching
+    // Load all existing leads for dedup matching (bypass 15s cache)
+    cacheClear('leads')
     let existingLeads = []
     try {
       existingLeads = await getLeads({}, null)
@@ -259,7 +273,7 @@ function ImportLeads() {
         } else {
           const newLead = {
             ...lead,
-            stage: lead.stage || 'outreach',
+            stage: lead.stage || 'new_lead',
             assigned_to: assignTo,
           }
           const created = await createLead(newLead, currentPerson?.id)

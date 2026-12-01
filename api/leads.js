@@ -5,14 +5,22 @@ const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 const supabase = createClient(supabaseUrl, supabaseKey)
 
 // Valid enum values
-const VALID_STAGES = ['new_lead', 'cold_outreach', 'responded', 'warm_lead', 'active_conversation', 'client', 'passed']
+const VALID_STAGES = [
+  'new_lead', 'cold_outreach', 'responded', 'warm_lead', 'active_conversation',
+  'client', 'passed', 'reach_out_later', 'outreach', 'warm_active', 'meeting_booked'
+]
 const VALID_LEAD_TYPES = ['Independent Sponsor', 'PE Firm', 'Family Office', 'Other']
-const VALID_LEAD_SOURCES = ['LinkedIn', 'Referral', 'Cold Email', 'Event', 'Website']
+const VALID_LEAD_SOURCES = [
+  'LinkedIn', 'Referral', 'Cold Email', 'Event', 'Website',
+  "Dev's LinkedIn", "Aum's LinkedIn", "Siddhant's LinkedIn",
+  'Direct Outreach', 'Introduction', 'Conference', 'Other'
+]
 
 // Fields allowed when creating a lead
 const ALLOWED_FIELDS = [
   'name', 'email', 'phone', 'firm_name', 'linkedin_url',
   'lead_type', 'deal_criteria', 'lead_source', 'stage', 'notes',
+  'outreach_stage', 'location', 'fit_score', 'first_contact_date', 'message_content',
   'initial_conversation', 'needs_sample_deals', 'next_follow_up_date',
   'reach_out_later_date', 'aum', 'investment_thesis', 'portfolio_size',
   'fund_vintage'
