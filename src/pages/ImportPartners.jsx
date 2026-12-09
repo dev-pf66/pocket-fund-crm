@@ -53,6 +53,10 @@ function hasChanged(existing, incoming) {
       a = a.slice(0, 10)
       b = b.slice(0, 10)
     }
+    // DB may store un-normalized LinkedIn URLs; b is already normalized by getMappedPartners
+    if (field === 'linkedin_url') {
+      a = normalizeLinkedInUrl(a) || a
+    }
     return b !== '' && a !== b
   })
 }
