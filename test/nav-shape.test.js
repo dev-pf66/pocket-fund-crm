@@ -30,8 +30,8 @@ const appJsx = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8
 const routeExists = (path) => appJsx.includes(`path="${path}"`)
 
 describe('the menu is short', () => {
-  it('gives an analyst 12 items, not 14', () => {
-    expect(navRoutes(analyst)).toHaveLength(12)
+  it('gives an analyst 14 items (12 plus Sales and My profile, Dec 2026)', () => {
+    expect(navRoutes(analyst)).toHaveLength(14)
   })
 
   it('gives the daily group 4 items for an analyst, 4 for an admin', () => {
@@ -112,7 +112,17 @@ describe('what stays', () => {
     expect(pipelines).toHaveLength(6)
   })
 
-  it('keeps Setup admin-gated apart from Help', () => {
+  it('shows Sales (Insights) and My profile (Setup) to everyone, each with a real route', () => {
+    for (const o of [analyst, admin]) {
+      const groups = buildNavGroups(o)
+      expect(groups.find(g => g.label === 'Insights').items.map(i => i.to)).toContain('/sales')
+      expect(groups.find(g => g.label === 'Setup').items.map(i => i.to)).toContain('/profile')
+    }
+    expect(routeExists('sales')).toBe(true)
+    expect(routeExists('profile')).toBe(true)
+  })
+
+  it('keeps Setup admin-gated apart from Help and My profile', () => {
     expect(navRoutes(analyst)).toContain('/help')
     for (const to of ['/templates', '/samples', '/admin']) {
       expect(navRoutes(analyst)).not.toContain(to)

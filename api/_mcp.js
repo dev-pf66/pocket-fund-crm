@@ -9,7 +9,8 @@ import { handleTags } from './_tags.js'
 import { handlePartners } from './_partners.js'
 import { PARTNER_STAGE_KEYS } from '../src/lib/partners.js'
 import { registerAppTools } from './_mcp-tools.js'
-import { getLeadById, moveLead } from './_app.js'
+import { registerSalesTools, BRIEFING_INSTRUCTIONS } from './_mcp-sales.js'
+import { getLeadById, moveLead, getBriefing } from './_app.js'
 import { startSession, checkSession, endSession, SESSION_INSTRUCTIONS, MCP_SESSION_IDLE_MINUTES } from './_mcp-session.js'
 
 // Underscore-prefixed (like _auth.js/_tags.js) so Vercel does NOT count this
@@ -68,7 +69,7 @@ const text = (t, isError = false) => ({ isError, content: [{ type: 'text', text:
 function buildServer(ctx = {}) {
   const server = new McpServer(
     { name: 'pocket-fund-crm', version: '1.0.0' },
-    { instructions: SESSION_INSTRUCTIONS },
+    { instructions: `${SESSION_INSTRUCTIONS} ${BRIEFING_INSTRUCTIONS}` },
   )
 
   // Every CRM tool goes through here: it requires a session_id and refuses
@@ -102,10 +103,20 @@ function buildServer(ctx = {}) {
   }, async ({ person }) => {
     const r = await startSession(person, ctx.account)
     if (!r.ok) return text(r.message, true)
+    // The briefing (Dev, 2026-12-09): what this person is working on and what
+    // needs them, so the conversation opens on their work. A failed briefing
+    // never fails the session — it says so and the session still opens.
+    let briefing
+    try {
+      briefing = await getBriefing(r.person.id)
+    } catch (e) {
+      briefing = { error: `Briefing could not be loaded: ${e?.message || String(e)}. Call get_briefing to retry.` }
+    }
     return text(JSON.stringify({
       session_id: r.sessionId,
       person: { id: r.person.id, name: r.person.name, email: r.person.email },
-      note: `Pass session_id to every CRM tool. Writes are attributed to ${r.person.name}. Ends after ${MCP_SESSION_IDLE_MINUTES} min idle or end_session.`,
+      note: `Pass session_id to every CRM tool. Writes are attributed to ${r.person.name}. Ends after ${MCP_SESSION_IDLE_MINUTES} min idle or end_session. Walk them through the briefing one item at a time and log each answer.`,
+      briefing,
     }, null, 2))
   })
 
@@ -303,6 +314,7 @@ function buildServer(ctx = {}) {
   }, async (args) => toolResult(await callHandler(handlePartners, { method: 'PATCH', query: { resource: 'partners', id: String(args.id) }, body: args.fields })))
 
   registerAppTools(tool)
+  registerSalesTools(tool)
 
   return server
 }

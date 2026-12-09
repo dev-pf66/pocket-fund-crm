@@ -92,7 +92,7 @@ export async function getScoreboard({ start, end, people = [] } = {}) {
     //    starts `Followed up`. The activity is the only durable evidence.
     fetchAllRows(() => supabase
       .from('crm_lead_activities')
-      .select('logged_by, activity_date, activity_type, notes')
+      .select('logged_by, activity_date, activity_type, notes, meeting_outcome')
       .gte('activity_date', bounds.start)
       .lte('activity_date', bounds.end)
       .order('id')),

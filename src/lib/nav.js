@@ -83,6 +83,7 @@ export function buildNavGroups({ isAdmin = false, notifications = {} } = {}) {
       label: 'Insights',
       items: [
         { to: '/analytics', label: 'Analytics', icon: 'BarChart3' },
+        { to: '/sales', label: 'Sales', icon: 'TrendingUp' },
       ],
     },
     {
@@ -91,6 +92,7 @@ export function buildNavGroups({ isAdmin = false, notifications = {} } = {}) {
         { to: '/templates', label: 'Templates', icon: 'Mail', show: isAdmin },
         { to: '/samples', label: 'Sample Deals', icon: 'FileText', show: isAdmin },
         { to: '/admin', label: 'Admin', icon: 'Shield', show: isAdmin },
+        { to: '/profile', label: 'My profile', icon: 'UserCircle' },
         { to: '/help', label: 'Help', icon: 'HelpCircle' },
       ],
     },

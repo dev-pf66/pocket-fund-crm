@@ -7,6 +7,7 @@ import { useToast } from '../components/Toast'
 import StageChip from '../components/StageChip'
 import LeadHealthFlag from '../components/LeadHealthFlag'
 import TranscriptDigest from '../components/TranscriptDigest'
+import QuickLogBar from '../components/QuickLogBar'
 import FollowUpCard from '../components/FollowUpCard'
 import { useSessionState } from '../hooks/useSessionState'
 import { useLeadTypes } from '../hooks/useLeadTypes'
@@ -585,6 +586,8 @@ function LeadDetail() {
           </div>
         </div>
       )}
+
+      <QuickLogBar leadId={lead.id} onSaved={refreshActivities} />
 
       {/* The required-info / stale / no-transcript flag. A flag, never a gate —
           it names what is missing and blocks nothing. transcripts is already
