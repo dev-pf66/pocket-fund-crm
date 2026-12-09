@@ -77,6 +77,8 @@ export function buildNavGroups({ isAdmin = false, notifications = {} } = {}) {
         { to: '/italy', label: 'Italy Pipeline', icon: 'Globe' },
         { to: '/investors', label: 'Investors', icon: 'Briefcase' },
         { to: '/partners', label: 'Partners', icon: 'Handshake' },
+        // Dev, 2026-12-09: parked, passed and archived leads in one place, admins only.
+        { to: '/old-leads', label: 'Old Leads', icon: 'Archive', show: isAdmin },
       ],
     },
     {

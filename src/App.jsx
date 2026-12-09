@@ -46,6 +46,7 @@ function lazyWithRetry(importer) {
 // Lazy-loaded — less frequently visited pages
 const EmailTemplates = lazyWithRetry(() => import('./pages/EmailTemplates'))
 const SampleDeals = lazyWithRetry(() => import('./pages/SampleDeals'))
+const OldLeads = lazyWithRetry(() => import('./pages/OldLeads'))
 const ImportLeads = lazyWithRetry(() => import('./pages/ImportLeads'))
 const Analytics = lazyWithRetry(() => import('./pages/Analytics'))
 const OutreachTracker = lazyWithRetry(() => import('./pages/OutreachTracker'))
@@ -223,6 +224,7 @@ function AppContent() {
               {isAdmin && <>
                 <Route path="templates" element={<EmailTemplates />} />
                 <Route path="samples" element={<SampleDeals />} />
+                <Route path="old-leads" element={<OldLeads />} />
               </>}
               <Route path="help" element={<Help />} />
               <Route path="help/admin" element={<HelpAdmin />} />

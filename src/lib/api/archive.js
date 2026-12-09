@@ -202,6 +202,20 @@ export async function getArchivedLeads({ limit = 500 } = {}) {
 }
 
 /**
+ * Everything off the Pipeline board: archived leads plus the parked
+ * (`reach_out_later`) and passed stages. Backs the admin-only Old Leads page
+ * (src/pages/OldLeads.jsx, Dev 2026-12-09). Paged — passed and archived
+ * together can pass PostgREST's 1000-row cap.
+ */
+export async function getOldLeads() {
+  return fetchAllRows(() => supabase
+    .from('crm_leads')
+    .select('*')
+    .or('is_archived.eq.true,stage.in.(reach_out_later,passed)')
+    .order('id'))
+}
+
+/**
  * Undo an entire sweep: restore everything archived with a given stamp.
  * `archived_at` is identical across one sweep's rows precisely so this works.
  */
