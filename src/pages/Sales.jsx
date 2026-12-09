@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getSalesDashboard } from '../lib/crm-api'
 import { useApp } from '../App'
+import { isAdminUser } from '../lib/admin'
 import { istToday } from '../lib/dateUtils'
 import { PERIODS, periodBounds, targetsFor, touchLabel } from '../lib/salesPeriods'
 import { termsText } from '../components/QuickLogBar'
@@ -24,7 +25,8 @@ function Stat({ title, value, target }) {
 const pct = (v) => (v == null ? '—' : `${v}%`)
 
 function Sales() {
-  const { people } = useApp()
+  const { people, currentPerson } = useApp()
+  const isAdmin = isAdminUser(currentPerson)
   const [period, setPeriod] = useState('this_month')
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
@@ -144,6 +146,14 @@ function Sales() {
   return (
     <div>
       <div className="page-header"><h1>Sales</h1></div>
+      {/* Leads, activities and stage moves are per-person under RLS (migration
+          018), so an analyst's browser can only count their own book. Say so
+          rather than show a "team" number that is really one person's. */}
+      {!isAdmin && (
+        <p className="text-muted" style={{ margin: '0 0 12px' }}>
+          You see the numbers for your own leads. The whole-team view is for admins.
+        </p>
+      )}
       <div className="tabs">
         {PERIODS.map(p => (
           <button key={p.key} className={`tab ${period === p.key ? 'active' : ''}`} onClick={() => { setData(null); setPeriod(p.key) }}>{p.label}</button>
