@@ -43,6 +43,7 @@ function lazyWithRetry(importer) {
 const EmailTemplates = lazyWithRetry(() => import('./pages/EmailTemplates'))
 const SampleDeals = lazyWithRetry(() => import('./pages/SampleDeals'))
 const ImportLeads = lazyWithRetry(() => import('./pages/ImportLeads'))
+const ImportPartners = lazyWithRetry(() => import('./pages/ImportPartners'))
 const Analytics = lazyWithRetry(() => import('./pages/Analytics'))
 const OutreachTracker = lazyWithRetry(() => import('./pages/OutreachTracker'))
 const OutreachAdmin = lazyWithRetry(() => import('./pages/OutreachAdmin'))
@@ -157,6 +158,7 @@ function AppContent() {
               <Route path="my-goals" element={<MyGoals />} />
               <Route path="admin" element={<Admin />} />
               <Route path="import" element={<ImportLeads />} />
+              <Route path="import-partners" element={<ImportPartners />} />
               {/* Analytics is open to everyone — non-admins see only
                   their own numbers (auto-scoped by RLS + the page's
                   built-in admin check). The other admin pages stay gated. */}

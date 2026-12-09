@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { getPartners, createPartner, updatePartner, movePartner, deletePartner } from '../lib/crm-api'
 import { useApp } from '../App'
 import { useToast } from '../components/Toast'
 import { useSessionState } from '../hooks/useSessionState'
 import { useIsMobileDevice } from '../hooks/useIsMobileDevice'
-import { Plus, Search, Trash2, ExternalLink, Linkedin, Calendar, AlertCircle, ChevronDown, ChevronUp } from 'lucide-react'
+import { Plus, Search, Trash2, ExternalLink, Linkedin, Calendar, AlertCircle, ChevronDown, ChevronUp, Upload } from 'lucide-react'
 import { isLinkedInUrl, nameFromLinkedInUrl } from '../lib/linkedin'
 import { istToday } from '../lib/dateUtils'
 
@@ -182,6 +183,7 @@ function CategoryChips({ value, onChange, available, onAddCustom, disabled = fal
 }
 
 function PartnersBoard() {
+  const navigate = useNavigate()
   const { currentPerson } = useApp()
   const { toast } = useToast()
   const isMobile = useIsMobileDevice()
@@ -373,9 +375,14 @@ function PartnersBoard() {
           <h1 style={{ margin: 0 }}>Partners</h1>
           <p style={{ color: '#6b7280', margin: '4px 0 0 0' }}>Personal pipeline for partnership outreach</p>
         </div>
-        <button className="btn btn-primary" onClick={() => setShowAddForm(true)}>
-          <Plus size={16} /> Add Partner
-        </button>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button className="btn btn-secondary" onClick={() => navigate('/import-partners')}>
+            <Upload size={16} /> Import CSV
+          </button>
+          <button className="btn btn-primary" onClick={() => setShowAddForm(true)}>
+            <Plus size={16} /> Add Partner
+          </button>
+        </div>
       </div>
 
       <form
@@ -847,6 +854,9 @@ function PartnerForm({ partner, onClose, onSave, availableCategories, onAddCusto
       : ['creator'],
     stage: partner?.stage || 'potential',
     handle: partner?.handle || '',
+    company_name: partner?.company_name || '',
+    industry: partner?.industry || '',
+    linkedin_url: partner?.linkedin_url || '',
     url: partner?.url || '',
     email: partner?.email || '',
     audience_size: partner?.audience_size || '',
@@ -901,6 +911,37 @@ function PartnerForm({ partner, onClose, onSave, availableCategories, onAddCusto
                 placeholder="@username or channel name"
               />
             </div>
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label>Company Name</label>
+              <input
+                type="text"
+                value={form.company_name}
+                onChange={e => update('company_name', e.target.value)}
+                placeholder="Company / org name"
+              />
+            </div>
+            <div className="form-group">
+              <label>Industry</label>
+              <input
+                type="text"
+                value={form.industry}
+                onChange={e => update('industry', e.target.value)}
+                placeholder="e.g. Fintech, Media, SaaS"
+              />
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label>LinkedIn</label>
+            <input
+              type="text"
+              value={form.linkedin_url}
+              onChange={e => update('linkedin_url', e.target.value)}
+              placeholder="https://linkedin.com/in/..."
+            />
           </div>
 
           <div className="form-group">
