@@ -61,6 +61,8 @@ const PEOSBoard = lazyWithRetry(() => import('./pages/PEOSBoard'))
 const SellersBoard = lazyWithRetry(() => import('./pages/SellersBoard'))
 const ItalyBoard = lazyWithRetry(() => import('./pages/ItalyBoard'))
 const Notifications = lazyWithRetry(() => import('./pages/Notifications'))
+const Sales = lazyWithRetry(() => import('./pages/Sales'))
+const Profile = lazyWithRetry(() => import('./pages/Profile'))
 
 // Signed out on the OAuth consent URL: sign in right here, then land back on
 // the same URL (authorization_id included) instead of the dashboard.
@@ -213,6 +215,8 @@ function AppContent() {
                   their own numbers (auto-scoped by RLS + the page's
                   built-in admin check). The other admin pages stay gated. */}
               <Route path="analytics" element={<Analytics />} />
+              <Route path="sales" element={<Sales />} />
+              <Route path="profile" element={<Profile />} />
               {/* Investors is the shared contact book — whole team can see it. */}
               <Route path="investors" element={<Investors />} />
               <Route path="investors/:id" element={<InvestorDetail />} />
