@@ -99,6 +99,13 @@ describe('buildBriefing', () => {
     expect(b.suggested_tasks.length).toBeLessThanOrEqual(7)
     expect(b.suggested_tasks.every(t => !('weight' in t))).toBe(true)
   })
+  it('an overdue proposal outranks a much older booked meeting (proposals first)', () => {
+    const b2 = buildBriefing({ person, now: NOW,
+      leads: [{ id: 20, name: 'Old booking', stage: 'meeting_booked', assigned_to: 24, last_activity_date: daysAgo(54), created_at: daysAgo(60) },
+        { id: 10, name: 'Jack', stage: 'meeting_booked', assigned_to: 24, last_activity_date: daysAgo(3), created_at: daysAgo(30) }],
+      proposals: [{ id: 1, lead_id: 10, status: 'open', sent_at: '2026-11-19', last_touch_at: daysAgo(8) }] })
+    expect(b2.suggested_tasks[0]).toMatchObject({ proposal_id: 1 })
+  })
   it('asks a suggested profile to be confirmed, and a stale one to be checked', () => {
     const suggested = buildBriefing({ person, profile: { source: 'suggested', confirmed_at: null, updated_at: daysAgo(1), goals: [] }, now: NOW })
     expect(suggested.profile_check).toMatch(/confirm/)

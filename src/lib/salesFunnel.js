@@ -204,18 +204,21 @@ export function buildBriefing({
 
   // Suggested tasks: one action on one named record each, most urgent first,
   // weighted by team so a partners person is not handed seller calls.
+  // Bands, not a sum: an overdue proposal ALWAYS outranks any other item (Dev,
+  // 2026-12-09: proposals not followed up "should not happen"), however old
+  // the other item is. Within a band, longer-quiet first (capped at 90 days).
   const tasks = []
   const push = (weight, text, ref) => tasks.push({ weight, text, ...ref })
   for (const p of openProposals.filter(p => p.overdue)) {
-    push(100 + p.days_since_touch, `Chase ${p.lead}: proposal open, no touch for ${p.days_since_touch} days`, { lead_id: p.lead_id, proposal_id: p.proposal_id })
+    push(400 + Math.min(p.days_since_touch, 90), `Chase ${p.lead}: proposal open, no touch for ${p.days_since_touch} days`, { lead_id: p.lead_id, proposal_id: p.proposal_id })
   }
   for (const m of bookedNoOutcome) {
-    push(80 + m.days_quiet, `Log what happened with ${m.lead}: meeting booked, nothing logged for ${m.days_quiet} days`, { lead_id: m.lead_id })
+    push(300 + Math.min(m.days_quiet, 90), `Log what happened with ${m.lead}: meeting booked, nothing logged for ${m.days_quiet} days`, { lead_id: m.lead_id })
   }
   for (const r of repliesWaiting) {
-    push(60 + Math.min(r.days_quiet, 30), `Reply to ${r.lead} or pass: replied, no next step for ${r.days_quiet} days`, { lead_id: r.lead_id })
+    push(200 + Math.min(r.days_quiet, 90), `Reply to ${r.lead} or pass: replied, no next step for ${r.days_quiet} days`, { lead_id: r.lead_id })
   }
-  const partnerWeight = /partner/.test(team) ? 90 : 40
+  const partnerWeight = /partner/.test(team) ? 350 : 100
   for (const p of partnersQuiet) {
     push(partnerWeight + Math.min(p.days_quiet, 30), `Touch ${p.partner} with a specific ask: no contact for ${p.days_quiet} days`, { partner_id: p.partner_id })
   }
