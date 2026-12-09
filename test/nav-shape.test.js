@@ -109,7 +109,7 @@ describe('what stays', () => {
     expect(pipelines).toEqual(
       expect.arrayContaining(['/pipeline', '/pe-os', '/sellers', '/investors', '/partners', '/italy'])
     )
-    expect(pipelines).toHaveLength(6)
+    expect(pipelines).toHaveLength(6) // analyst; admins also get Old Leads (Dec 2026)
   })
 
   it('shows Sales (Insights) and My profile (Setup) to everyone, each with a real route', () => {
