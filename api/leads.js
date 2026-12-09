@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { requireEnv } from './_env.js'
 import { handleTags } from './_tags.js'
+import { handleSales } from './_sales.js'
 import { handlePartners } from './_partners.js'
 import { handleMcp } from './_mcp.js'
 import { fetchAllRows } from './_db.js'
@@ -130,6 +131,12 @@ export default async function handler(req, res) {
   // See api/_partners.js.
   if (req.query.resource === 'partners') {
     return handlePartners(req, res)
+  }
+
+  // The sales funnel (proposals, briefing, Sales dashboard) — same reason.
+  // See api/_sales.js.
+  if (req.query.resource === 'sales') {
+    return handleSales(req, res)
   }
 
   if (req.method === 'GET') {

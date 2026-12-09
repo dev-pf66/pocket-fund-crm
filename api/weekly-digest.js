@@ -277,6 +277,9 @@ async function buildDigest({ week } = {}) {
       // two cannot drift — Dev, 27 Sept: "Sage and CRM should not at all
       // disagree with meetings."
       .in('activity_type', MEETING_HELD_ACTIVITY_TYPES)
+      // A no-show or reschedule (migration 067) is a meeting row that did not
+      // happen — same exclusion as isMeetingHeld.
+      .or('meeting_outcome.is.null,meeting_outcome.eq.held')
       .gte('activity_date', prevStart).lt('activity_date', addDays(lastEnd, 1))),
     fetchAllRows(() => supabase.from('crm_demos')
       .select('created_by, demo_date, stage')

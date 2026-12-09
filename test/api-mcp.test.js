@@ -95,7 +95,10 @@ describe('GET/POST/DELETE /api/mcp (via api/leads.js?resource=mcp)', () => {
         'log_investor_interaction', 'log_outreach', 'rename_tag', 'set_do_not_call',
         'start_session', 'update_call', 'update_demo', 'update_investor', 'update_italy_contact',
         'update_lead', 'update_outreach', 'update_partner', 'update_seller',
-      ])
+        // The sales funnel (migration 067, Dev 2026-12-09)
+        'close_proposal', 'get_briefing', 'get_profile', 'get_sales_dashboard', 'list_proposals',
+        'log_meeting', 'log_proposal', 'touch_proposal', 'update_my_profile', 'update_proposal',
+      ].sort())
       await client.close()
     })
   })

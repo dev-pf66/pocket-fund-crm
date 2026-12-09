@@ -102,7 +102,7 @@ export function isForwardMove(fromStage, toStage) {
  * Low-level on purpose: does NOT run the stage side effects (the caller is
  * the automation, so re-marking outreach as replied would double-count).
  */
-export async function advanceLeadStage(leadId, targetStage, currentPersonId = null) {
+export async function advanceLeadStage(leadId, targetStage, currentPersonId = null, reason = 'outreach reply') {
   const { data: lead, error } = await supabase
     .from('crm_leads')
     .select('*')
@@ -124,7 +124,7 @@ export async function advanceLeadStage(leadId, targetStage, currentPersonId = nu
 
   await logActivity(leadId, {
     activity_type: 'note',
-    notes: `Moved to ${targetStage.replace(/_/g, ' ')} (auto — outreach reply)`
+    notes: `Moved to ${targetStage.replace(/_/g, ' ')} (auto — ${reason})`
   }, currentPersonId)
 
   await recordStageChange(leadId, oldStage, targetStage, currentPersonId)

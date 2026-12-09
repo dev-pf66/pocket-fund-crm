@@ -55,9 +55,17 @@ const RETIRED_STAGES = {
 
 export const canonicalStage = (stage) => RETIRED_STAGES[stage] ?? stage
 
-/** Did this activity row record a meeting that happened? */
+/**
+ * Did this activity row record a meeting that happened?
+ *
+ * Since migration 067 (Dev, 2026-12-09) a meeting row can carry
+ * meeting_outcome. A no-show or a reschedule is logged as a meeting row so the
+ * lead's history is complete, but it did NOT happen, so it is not held. NULL
+ * (every row before 067, and the auto-log on leaving meeting_booked) stays held.
+ */
 export const isMeetingHeld = (activity) =>
-  MEETING_HELD_ACTIVITY_TYPES.includes(activity?.activity_type)
+  MEETING_HELD_ACTIVITY_TYPES.includes(activity?.activity_type) &&
+  !['no_show', 'rescheduled'].includes(activity?.meeting_outcome)
 
 /** Did this stage event record a meeting being booked? */
 export const isMeetingBooked = (event) =>
