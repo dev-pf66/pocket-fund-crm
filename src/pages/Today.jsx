@@ -7,7 +7,6 @@ import {
   getPartnerCheckinsDue,
   getMyPartnerEmailsAwaitingReply,
   setPartnerEmailStatus,
-  getEscalations,
   getTodayCounters,
   getTodayThresholds,
   getUnassignedLeads,
@@ -22,11 +21,9 @@ import {
   snoozeNoteFor,
   bulkDismissLeads,
   markLeadTouched,
-  pingDevOnLead,
   updateLead,
   DEAD_LEAD_UPDATES,
-  daysStaleFor,
-  leadOwnerId
+  daysStaleFor
 } from '../lib/crm-api'
 import { istToday, istAddDays, fmtDate } from '../lib/dateUtils'
 import { useToast } from '../components/Toast'
@@ -45,7 +42,6 @@ import {
   Check,
   ExternalLink,
   AlarmClock,
-  Megaphone,
   ChevronDown,
   Inbox,
   RefreshCw,
@@ -73,7 +69,6 @@ function Today() {
   const [followUps, setFollowUps] = useState([])
   const [partnerCheckins, setPartnerCheckins] = useState([])
   const [partnerReplies, setPartnerReplies] = useState([])
-  const [escalations, setEscalations] = useState([])
   const [counters, setCounters] = useState({ overdueSLA: 0, touchesThisWeek: 0, touchesLastWeek: 0 })
   const [settings, setSettings] = useState(null)
   const [unassigned, setUnassigned] = useState([])
@@ -87,7 +82,6 @@ function Today() {
   const [comparableFrom, setComparableFrom] = useState(null)
   const [movementFailed, setMovementFailed] = useState(false)
   const [pendingId, setPendingId] = useState(null)
-  const [pingedIds, setPingedIds] = useState(() => new Set())
   const [claiming, setClaiming] = useState(false)
   const [pullingMore, setPullingMore] = useState(false)
   const [selectedIds, setSelectedIds] = useState(() => new Set())
@@ -133,11 +127,11 @@ function Today() {
   const loadAll = useCallback(async () => {
     setLoading(true)
     try {
-      const [queueRes, fuRes, escRes, ctrRes, thresholds, moveRes] = await Promise.all([
+      // "Escalate to Dev" was removed (Dev, 2026-12-10: "we also dont want the
+      // escalate to dev - doesnt make sense what its for").
+      const [queueRes, fuRes, ctrRes, thresholds, moveRes] = await Promise.all([
         getTodayQueue(currentPerson.id),
         getFollowUpsDue(currentPerson.id),
-        // Dev/admin sees escalations across every owner's book.
-        getEscalations(isAdmin ? null : currentPerson.id),
         getTodayCounters(currentPerson.id),
         getTodayThresholds(),
         // Outcome metrics — what moved, vs last week.
@@ -148,7 +142,6 @@ function Today() {
       ])
       setQueue(queueRes)
       setFollowUps(fuRes)
-      setEscalations(escRes)
       setCounters(ctrRes)
       setSettings(thresholds.raw)
       applyMovement(moveRes)
@@ -371,20 +364,6 @@ function Today() {
     }
   }
 
-  async function handlePingDev(lead) {
-    setPendingId(lead.id)
-    try {
-      await pingDevOnLead(lead, currentPerson.id, currentPerson.name)
-      setPingedIds(prev => new Set(prev).add(lead.id))
-      toast.success(`Pinged Dev about ${lead.name}`)
-    } catch (err) {
-      console.error('Failed to ping Dev:', err)
-      toast.error('Failed: ' + err.message)
-    } finally {
-      setPendingId(null)
-    }
-  }
-
   async function handleClaimAll() {
     setClaiming(true)
     try {
@@ -473,11 +452,11 @@ function Today() {
             {followUps.length} follow-up{followUps.length === 1 ? '' : 's'} due
           </div>
         </div>
-        <div className={`stat-card ${escalations.length > 0 ? 'warning' : ''}`}>
-          <div className="stat-value">{escalations.length}</div>
-          <div className="stat-label">Escalations</div>
+        <div className={`stat-card ${counters.overdueSLA > 0 ? 'warning' : ''}`}>
+          <div className="stat-value">{queue.total}</div>
+          <div className="stat-label">To touch</div>
           <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', marginTop: '6px' }}>
-            {queue.total} to touch · {counters.overdueSLA} overdue
+            {counters.overdueSLA} overdue
           </div>
         </div>
       </div>
@@ -695,28 +674,6 @@ function Today() {
         </SectionCard>
       )}
 
-      {/* Section 3 — Escalate to Dev */}
-      <SectionCard
-        icon={<Megaphone size={16} />}
-        title="Escalate to Dev"
-        subtitle={isAdmin ? 'Across all owners — deals going quiet that need Dev' : 'Deals going quiet that need Dev'}
-      >
-        {escalations.length === 0 ? (
-          <EmptyState title="Nothing to escalate." />
-        ) : (
-          escalations.map(lead => (
-            <EscalationRow
-              key={lead.id}
-              lead={lead}
-              settings={settings}
-              busy={pendingId === lead.id}
-              pinged={pingedIds.has(lead.id)}
-              ownerName={isAdmin ? (personById.get(leadOwnerId(lead))?.name || 'Unassigned') : coveredOwnerName(lead)}
-              onPing={handlePingDev}
-            />
-          ))
-        )}
-      </SectionCard>
     </div>
   )
 }
@@ -1001,48 +958,6 @@ function CoveredOwnerChip({ name }) {
     >
       {name}&apos;s lead
     </span>
-  )
-}
-
-function EscalationRow({ lead, settings, busy, pinged, ownerName, onPing }) {
-  const days = daysStaleFor(lead)
-  const reason = lead.stage === 'warm_active'
-    ? `active conversation silent ${days}d`
-    : `${lead.budget_discussed ? 'budget discussed' : 'close date set'}, stalling ${days}d`
-
-  return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap',
-      padding: '12px 10px', borderBottom: '1px solid var(--gray-100)', opacity: busy ? 0.5 : 1
-    }}>
-      <div style={{ flex: 1, minWidth: '220px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <span style={{ fontWeight: 500, color: 'var(--text)', fontSize: 'var(--fs-md)' }}>
-            {lead.name || 'Unknown'}
-          </span>
-          {lead.firm_name && <span style={{ color: 'var(--text-muted)', fontSize: 'var(--fs-base)' }}>— {lead.firm_name}</span>}
-          <StageChip stage={lead.stage} />
-          {settings && <StalenessBadge lead={lead} settings={settings} />}
-          {ownerName && (
-            <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>owner: {ownerName}</span>
-          )}
-        </div>
-        <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--warning-text)', marginTop: '2px' }}>{reason}</div>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-        <button
-          className="btn btn-sm btn-primary"
-          onClick={() => onPing(lead)}
-          disabled={busy || pinged}
-          title="Log an escalation note for Dev on this lead"
-        >
-          <Megaphone size={14} /> {pinged ? 'Pinged' : 'Ping Dev'}
-        </button>
-        <Link to={`/leads/${lead.id}`} className="btn btn-sm btn-secondary">
-          Open
-        </Link>
-      </div>
-    </div>
   )
 }
 
