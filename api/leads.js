@@ -53,7 +53,9 @@ const ALLOWED_FIELDS = [
   'outreach_stage', 'location', 'fit_score', 'first_contact_date', 'message_content',
   'initial_conversation', 'needs_sample_deals', 'next_follow_up_date', 'follow_up_note',
   'reach_out_later_date', 'aum', 'investment_thesis', 'portfolio_size',
-  'fund_vintage', 'assigned_to', 'created_by'
+  'fund_vintage', 'assigned_to', 'created_by',
+  // Google Drive links to the signed NDA / service agreement (migration 068)
+  'nda_url', 'service_agreement_url'
 ]
 
 function authenticate(req) {
@@ -79,7 +81,8 @@ const PATCH_FIELDS = [
   'assigned_to', 'stage', 'next_follow_up_date', 'follow_up_note', 'notes', 'is_archived',
   'lead_type', 'lead_source', 'lead_channel', 'buying_timeline', 'investment_thesis',
   'prior_acquisitions', 'engagement_model',
-  'outreach_stage', 'location', 'fit_score', 'first_contact_date', 'message_content'
+  'outreach_stage', 'location', 'fit_score', 'first_contact_date', 'message_content',
+  'nda_url', 'service_agreement_url'
 ]
 
 export default async function handler(req, res) {

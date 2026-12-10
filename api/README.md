@@ -204,6 +204,8 @@ Content-Type: application/json
 | `needs_sample_deals` | boolean | No | Defaults to `false` |
 | `next_follow_up_date` | string | No | ISO date (`YYYY-MM-DD`) |
 | `reach_out_later_date` | string | No | ISO date (`YYYY-MM-DD`) |
+| `nda_url` | string | No | Google Drive link to the signed NDA. Must start with http(s):// (DB CHECK, migration 068). Also PATCHable. |
+| `service_agreement_url` | string | No | Google Drive link to the signed service agreement. Same rule. Also PATCHable. |
 | `aum` | string | No | Assets under management |
 | `investment_thesis` | string | No | |
 | `portfolio_size` | number | No | |

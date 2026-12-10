@@ -155,7 +155,7 @@ function buildServer(ctx = {}) {
   }, async (args, person) => toolResult(await callHandler(createLead, { method: 'POST', body: { created_by: person.id, ...args.fields } })))
 
   tool('update_lead', {
-    description: 'Update an existing lead by id (assigned_to, stage, next_follow_up_date, follow_up_note, notes, is_archived, lead_type, lead_channel, buying_timeline, investment_thesis, prior_acquisitions, engagement_model — see api/README.md). Stage moves are recorded to the audit trail automatically, attributed to the session\'s person.',
+    description: 'Update an existing lead by id (assigned_to, stage, next_follow_up_date, follow_up_note, notes, is_archived, lead_type, lead_channel, buying_timeline, investment_thesis, prior_acquisitions, engagement_model, nda_url, service_agreement_url — the last two are Google Drive links to the signed NDA and service agreement — see api/README.md). Stage moves are recorded to the audit trail automatically, attributed to the session\'s person.',
     inputSchema: {
       id: z.union([z.string(), z.number()]).describe('Lead id'),
       fields: z.record(z.string(), z.unknown()).describe('Fields to update, e.g. {"stage": "responded"}'),
