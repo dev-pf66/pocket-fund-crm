@@ -48,6 +48,7 @@ const EmailTemplates = lazyWithRetry(() => import('./pages/EmailTemplates'))
 const SampleDeals = lazyWithRetry(() => import('./pages/SampleDeals'))
 const OldLeads = lazyWithRetry(() => import('./pages/OldLeads'))
 const Sops = lazyWithRetry(() => import('./pages/Sops'))
+const PartnerEmails = lazyWithRetry(() => import('./pages/PartnerEmails'))
 const ImportLeads = lazyWithRetry(() => import('./pages/ImportLeads'))
 const Analytics = lazyWithRetry(() => import('./pages/Analytics'))
 const OutreachTracker = lazyWithRetry(() => import('./pages/OutreachTracker'))
@@ -233,6 +234,8 @@ function AppContent() {
               {/* Partners is a shared team pipeline (like Investors) — open to
                   everyone, not just the original owner. */}
               <Route path="partners" element={<PartnersBoard />} />
+              <Route path="partners/emails" element={<PartnerEmails />} />
+              <Route path="partners/emails/:id" element={<PartnerEmails />} />
             </Route>
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>

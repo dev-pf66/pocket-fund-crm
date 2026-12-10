@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { getPartners, createPartner, updatePartner, movePartner, deletePartner, getPartnerCheckins } from '../lib/crm-api'
 import { useApp } from '../App'
+import { Link } from 'react-router-dom'
 import { useToast } from '../components/Toast'
 import { useSessionState } from '../hooks/useSessionState'
 import { useIsMobileDevice } from '../hooks/useIsMobileDevice'
@@ -427,9 +428,13 @@ function PartnersBoard() {
           <h1 style={{ margin: 0 }}>Partners</h1>
           <p style={{ color: 'var(--text-muted)', margin: '4px 0 0 0' }}>Shared team pipeline for partnership outreach</p>
         </div>
-        <button className="btn btn-primary" onClick={() => setShowAddForm(true)}>
-          <Plus size={16} /> Add Partner
-        </button>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          {/* The monthly partner email, tracked (Dev, 2026-12-10) */}
+          <Link to="/partners/emails" className="btn btn-secondary">Partner emails</Link>
+          <button className="btn btn-primary" onClick={() => setShowAddForm(true)}>
+            <Plus size={16} /> Add Partner
+          </button>
+        </div>
       </div>
 
       <form

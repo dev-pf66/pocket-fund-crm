@@ -5,6 +5,8 @@ import {
   getTodayQueue,
   getFollowUpsDue,
   getPartnerCheckinsDue,
+  getMyPartnerEmailsAwaitingReply,
+  setPartnerEmailStatus,
   getEscalations,
   getTodayCounters,
   getTodayThresholds,
@@ -70,6 +72,7 @@ function Today() {
   const [queue, setQueue] = useState({ leads: [], total: 0 })
   const [followUps, setFollowUps] = useState([])
   const [partnerCheckins, setPartnerCheckins] = useState([])
+  const [partnerReplies, setPartnerReplies] = useState([])
   const [escalations, setEscalations] = useState([])
   const [counters, setCounters] = useState({ overdueSLA: 0, touchesThisWeek: 0, touchesLastWeek: 0 })
   const [settings, setSettings] = useState(null)
@@ -153,6 +156,8 @@ function Today() {
       // Partners you own whose quarterly check-in is due (Dev, 2026-12-10).
       // Its own read: a failure here must not blank the lead queue.
       getPartnerCheckinsDue(currentPerson.id).then(setPartnerCheckins).catch(err => console.error('Partner check-ins failed:', err))
+      // Your partners who got this month's partner email and have no reply marked.
+      getMyPartnerEmailsAwaitingReply(currentPerson.id).then(setPartnerReplies).catch(err => console.error('Partner email replies failed:', err))
 
       if (showUnassigned) {
         getUnassignedLeads().then(setUnassigned).catch(err => console.error('Unassigned load failed:', err))
@@ -653,6 +658,42 @@ function Today() {
           ))
         )}
       </SectionCard>
+
+      {partnerReplies.length > 0 && (
+        <SectionCard
+          icon={<Handshake size={16} />}
+          title="Partner email: did they reply?"
+          subtitle="Your partners on a partner email from the last 3 weeks with nothing marked yet"
+        >
+          {partnerReplies.map(r => (
+            <div key={r.id} style={{ borderBottom: '1px solid var(--gray-100)', padding: '10px', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <div style={{ flex: 1, minWidth: '220px' }}>
+                <span style={{ fontWeight: 500, color: 'var(--text)' }}>{r.partner?.name}</span>
+                {r.partner?.company_name && <span style={{ color: 'var(--text-muted)' }}> — {r.partner.company_name}</span>}
+                <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>
+                  <Link to={`/partners/emails/${r.campaign?.id}`}>{r.campaign?.name}</Link>, sent {r.campaign?.sent_at}
+                </div>
+              </div>
+              {[['replied', 'Replied'], ['referred', 'Referred a deal'], ['meeting', 'Meeting']].map(([key, label]) => (
+                <button
+                  key={key}
+                  className="btn btn-sm btn-secondary"
+                  onClick={async () => {
+                    try {
+                      await setPartnerEmailStatus(r.id, key, {}, currentPerson.id)
+                      setPartnerReplies(list => list.filter(x => x.id !== r.id))
+                    } catch (err) {
+                      toast.error(`Could not save: ${err.message}`)
+                    }
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ))}
+        </SectionCard>
+      )}
 
       {/* Section 3 — Escalate to Dev */}
       <SectionCard
