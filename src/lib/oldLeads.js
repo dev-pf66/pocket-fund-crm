@@ -7,7 +7,8 @@
  * Three kinds of lead are off the board, and this page shows all three in one
  * place:
  *   - parked   → stage `reach_out_later` (comes back on Today near its date)
- *   - passed   → stage `passed` (dead, kept in the database, never on the board)
+ *   - passed   → stage `passed`, shown as **Dead** (kept in the database, never on the board).
+ *                Dev, 2026-12-10: leads quiet 100+ days go here.
  *   - archived → is_archived (out of every board, count and queue)
  *
  * "Important" is a TAG named `Important`, not a new column: tags already are
@@ -21,7 +22,7 @@ export const IMPORTANT_TAG = 'Important'
 
 export const OLD_LEAD_KINDS = [
   { key: 'parked', label: 'Parked' },
-  { key: 'passed', label: 'Passed' },
+  { key: 'passed', label: 'Dead' },
   { key: 'archived', label: 'Archived' },
 ]
 
@@ -58,7 +59,7 @@ export function shelfReason(lead) {
     return [until ? `Parked until ${String(until).slice(0, 10)}` : 'Parked, no date', lead.follow_up_note].filter(Boolean).join(' · ')
   }
   if (kind === 'passed') {
-    return ['Passed', lead.dead_reason, lead.dead_reason_note].filter(Boolean).join(' · ')
+    return ['Dead', lead.dead_reason, lead.dead_reason_note].filter(Boolean).join(' · ')
   }
   return ''
 }

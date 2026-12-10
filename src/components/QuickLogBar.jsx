@@ -5,6 +5,7 @@ import { touchLabel } from '../lib/salesPeriods'
 import { useApp } from '../App'
 import { useToast } from './Toast'
 import { istToday } from '../lib/dateUtils'
+import { SALES_ACTIONS as ACTIONS } from '../lib/leadActions'
 
 const label = (s) => String(s).replace(/_/g, ' ')
 const money = (n) => `$${Number(n).toLocaleString('en-US')}`
@@ -17,23 +18,19 @@ export function termsText(p) {
   return parts.join(' · ') || 'no terms'
 }
 
-const ACTIONS = [
-  { key: 'meeting', text: 'Meeting held' },
-  { key: 'proposal', text: 'Proposal sent' },
-  { key: 'followup', text: 'Followed up' },
-  { key: 'signed', text: 'Signed' },
-  { key: 'lost', text: 'Lost' },
-]
 
 /**
- * One-click sales logging on the lead page. Each button opens one short inline
+ * One-click sales logging on the lead page. With `action` set it renders just
+ * that one form, inline, with no card or proposal list: the Follow-ups row's
+ * Action menu uses it that way (Dev, 2026-12-10), and `onClose` ends it. Each button opens one short inline
  * form; every save goes through src/lib/api/sales.js (the same functions the
  * MCP tools use), then onSaved() reloads the lead page.
  */
-export default function QuickLogBar({ leadId, onSaved }) {
+export default function QuickLogBar({ leadId, onSaved, action = null, onClose }) {
+  const inline = action != null
   const { currentPerson } = useApp()
   const { toast } = useToast()
-  const [open, setOpen] = useState(null)
+  const [open, setOpen] = useState(action)
   const [proposals, setProposals] = useState([])
   const [partners, setPartners] = useState([])
   const [saving, setSaving] = useState(false)
@@ -55,9 +52,10 @@ export default function QuickLogBar({ leadId, onSaved }) {
     try {
       await fn()
       toast.success(message)
-      setOpen(null)
+      if (!inline) setOpen(null)
       await loadProposals()
       await onSaved?.()
+      if (inline) onClose?.()
       return true
     } catch (e) {
       toast.error(`Could not save: ${e.message}`)
@@ -68,10 +66,11 @@ export default function QuickLogBar({ leadId, onSaved }) {
   }
 
   const pid = currentPerson?.id
+  const close = () => (inline ? onClose?.() : setOpen(null))
 
   return (
-    <div className="card" style={{ marginBottom: '1rem' }}>
-      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+    <div className={inline ? undefined : 'card'} style={inline ? undefined : { marginBottom: '1rem' }}>
+      {!inline && <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
         <strong style={{ marginRight: '0.5rem' }}>Quick log</strong>
         {ACTIONS.map(a => (
           <button key={a.key} className={`btn btn-sm ${open === a.key ? 'btn-primary' : 'btn-secondary'}`}
@@ -79,7 +78,7 @@ export default function QuickLogBar({ leadId, onSaved }) {
             {a.text}
           </button>
         ))}
-      </div>
+      </div>}
 
       {reminder && (
         <p style={{ margin: '0.75rem 0 0', color: 'var(--text-muted)' }}>
@@ -88,33 +87,33 @@ export default function QuickLogBar({ leadId, onSaved }) {
       )}
 
       {open === 'meeting' && (
-        <MeetingForm partners={partners} saving={saving} onCancel={() => setOpen(null)}
+        <MeetingForm partners={partners} saving={saving} onCancel={close}
           onSave={(f) => run(() => logMeeting(leadId, f, pid), 'Meeting logged')} />
       )}
       {open === 'proposal' && (
-        <ProposalForm saving={saving} onCancel={() => setOpen(null)}
+        <ProposalForm saving={saving} onCancel={close}
           onSave={(f) => run(() => createProposal({ ...f, lead_id: leadId }, pid), 'Proposal logged')} />
       )}
       {open === 'followup' && (
         openProposals.length === 0
           ? <NoProposal onLog={() => setOpen('proposal')} />
-          : <FollowUpForm proposals={openProposals} saving={saving} onCancel={() => setOpen(null)}
+          : <FollowUpForm proposals={openProposals} saving={saving} onCancel={close}
               onSave={(id, f) => run(() => touchProposal(id, f, pid), 'Follow-up logged')} />
       )}
       {open === 'signed' && (
         openProposals.length === 0
           ? <NoProposal signing onLog={() => setOpen('proposal')} />
-          : <CloseForm mode="won" proposals={openProposals} saving={saving} onCancel={() => setOpen(null)}
+          : <CloseForm mode="won" proposals={openProposals} saving={saving} onCancel={close}
               onSave={async (id, f) => { if (await run(() => closeProposal(id, { status: 'won', note: f.note || null }, pid), 'Signed — lead moved to client')) setReminder(true) }} />
       )}
       {open === 'lost' && (
         openProposals.length === 0
           ? <NoProposal onLog={() => setOpen('proposal')} />
-          : <CloseForm mode="lost" proposals={openProposals} saving={saving} onCancel={() => setOpen(null)}
+          : <CloseForm mode="lost" proposals={openProposals} saving={saving} onCancel={close}
               onSave={(id, f) => run(() => closeProposal(id, { status: 'lost', reason: f.reason, note: f.note || null }, pid), 'Marked lost')} />
       )}
 
-      <ProposalList proposals={proposals} />
+      {!inline && <ProposalList proposals={proposals} />}
     </div>
   )
 }

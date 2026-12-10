@@ -32,6 +32,8 @@ import { isAdminUser } from '../lib/admin'
 import StageChip from '../components/StageChip'
 import StalenessBadge from '../components/StalenessBadge'
 import SnoozeMenu from '../components/SnoozeMenu'
+import LeadActionMenu from '../components/LeadActionMenu'
+import QuickLogBar from '../components/QuickLogBar'
 import LeadUpdateBox from '../components/LeadUpdateBox'
 import {
   Sun,
@@ -421,7 +423,7 @@ function Today() {
     <div className="page-container">
       <div style={{ marginBottom: '20px' }}>
         <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
-          <Sun size={24} /> Today
+          <Sun size={24} /> Follow-ups
         </h1>
         <p style={{ color: 'var(--text-muted)', marginTop: '4px', marginBottom: 0 }}>
           Your queue for {fmtDate(istToday())} — work top to bottom, every button logs itself.
@@ -728,6 +730,16 @@ function TodayRow({ lead, settings, busy, onTouched, onSnooze, onDismiss, onUpda
   const [note, setNote] = useState('')
   const [showNote, setShowNote] = useState(false)
   const [showUpdate, setShowUpdate] = useState(false)
+  const [salesAction, setSalesAction] = useState(null)
+
+  // Action menu: a contact action is one click (a touch with the action as its
+  // note); a sales action opens that QuickLogBar form under the row.
+  function pickAction(option) {
+    setShowNote(false)
+    setShowUpdate(false)
+    if (option.kind === 'contact') onTouched(lead, option.note)
+    else setSalesAction(option.key)
+  }
 
   function submitTouch() {
     onTouched(lead, note)
@@ -770,8 +782,9 @@ function TodayRow({ lead, settings, busy, onTouched, onSnooze, onDismiss, onUpda
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <LeadActionMenu onPick={pickAction} disabled={busy} />
           <button
-            className="btn btn-sm btn-primary"
+            className="btn btn-sm btn-secondary"
             onClick={submitTouch}
             disabled={busy}
             title="Log a touch and clear from today's queue"
@@ -825,6 +838,18 @@ function TodayRow({ lead, settings, busy, onTouched, onSnooze, onDismiss, onUpda
           </button>
         </div>
       </div>
+
+      {salesAction && (
+        <div style={{ marginTop: '4px', paddingLeft: onToggleSelect ? '28px' : 0 }}>
+          <QuickLogBar
+            key={salesAction}
+            leadId={lead.id}
+            action={salesAction}
+            onClose={() => setSalesAction(null)}
+            onSaved={() => onUpdated?.(lead)}
+          />
+        </div>
+      )}
 
       {showUpdate && (
         <div style={{ marginTop: '10px', paddingLeft: onToggleSelect ? '28px' : 0 }}>

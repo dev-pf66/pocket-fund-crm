@@ -34,7 +34,7 @@ import Dashboard from './Dashboard'
  */
 
 const TABS = [
-  { key: 'today', label: 'Today', Icon: Sun, Component: Today },
+  { key: 'today', label: 'Follow-ups', Icon: Sun, Component: Today },
   { key: 'alerts', label: 'Notifications', Icon: Bell, Component: Notifications },
   { key: 'numbers', label: 'Numbers', Icon: LayoutDashboard, Component: Dashboard },
 ]
