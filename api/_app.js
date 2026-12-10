@@ -49,6 +49,8 @@ export {
 } from '../src/lib/api/misc.js'
 export { getTodayQueue } from '../src/lib/api/today.js'
 export { logPartnerCheckin, getPartnerCheckinsDue, getPartnerCheckins } from '../src/lib/api/partners.js'
+export { getPartnerCampaigns, getPartnerCampaign, createPartnerCampaign, setPartnerEmailStatus } from '../src/lib/api/partnerEmails.js'
+export { RECIPIENT_STATUSES as PARTNER_EMAIL_STATUSES } from '../src/lib/partnerEmails.js'
 export { getNotificationFeed } from '../src/lib/api/notifications.js'
 export { getScoreboard, currentWeekBounds } from '../src/lib/api/scoreboard.js'
 export {

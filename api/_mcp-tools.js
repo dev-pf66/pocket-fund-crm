@@ -143,6 +143,36 @@ export function registerAppTools(tool) {
     },
   }, async ({ partner_id, note }, person) => json(await app.logPartnerCheckin(Number(partner_id), note, person.id)))
 
+  tool('list_partner_emails', {
+    description: 'The monthly partner emails recorded in the CRM, newest first, each with its numbers: sent, replied, reply rate, referred a deal, meetings, bounced. No opens or clicks are tracked.',
+    inputSchema: {},
+  }, async () => json(await app.getPartnerCampaigns()))
+
+  tool('get_partner_email', {
+    description: 'One recorded partner email: every partner it went to, their owner and what came back (sent / replied / referred / meeting / bounced) with notes. Use the recipient id with set_partner_email_reply.',
+    inputSchema: { id: ID },
+  }, async ({ id }) => json(await app.getPartnerCampaign(Number(id))))
+
+  tool('record_partner_email', {
+    description: 'Record a partner email that went out: a name (e.g. "December 2026 partner email"), the date sent (YYYY-MM-DD), and the partner ids it went to. Everyone starts as "sent". Does not send anything.',
+    inputSchema: {
+      name: z.string(),
+      sent_at: z.string().optional().describe('YYYY-MM-DD, defaults to today'),
+      subject: z.string().optional(),
+      notes: z.string().optional(),
+      partner_ids: z.array(ID).min(1),
+    },
+  }, async ({ name, sent_at, subject, notes, partner_ids }, person) => json(await app.createPartnerCampaign({ name, sent_at, subject, notes, partnerIds: partner_ids.map(Number) }, person.id)))
+
+  tool('set_partner_email_reply', {
+    description: 'Mark what a partner did with a partner email: replied, referred (a deal), meeting, bounced, or back to sent. A reply also sets the partner\'s last contact to today. Put what they said in note.',
+    inputSchema: {
+      recipient_id: ID,
+      status: z.enum(['sent', 'replied', 'referred', 'meeting', 'bounced']),
+      note: z.string().optional(),
+    },
+  }, async ({ recipient_id, status, note }, person) => json(await app.setPartnerEmailStatus(Number(recipient_id), status, note === undefined ? {} : { note }, person.id)))
+
   tool('list_partner_checkins_due', {
     description: 'Partners whose quarterly check-in is due (or due within 7 days) for the session\'s person, overdue first.',
     inputSchema: {},

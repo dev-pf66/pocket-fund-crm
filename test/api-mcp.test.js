@@ -100,6 +100,8 @@ describe('GET/POST/DELETE /api/mcp (via api/leads.js?resource=mcp)', () => {
         'log_meeting', 'log_proposal', 'touch_proposal', 'update_my_profile', 'update_proposal',
         // Quarterly partner check-ins (migration 069, Dev 2026-12-10)
         'log_partner_checkin', 'list_partner_checkins_due',
+        // The monthly partner email, tracked (migration 071, Dev 2026-12-10)
+        'list_partner_emails', 'get_partner_email', 'record_partner_email', 'set_partner_email_reply',
       ].sort())
       await client.close()
     })
