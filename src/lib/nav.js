@@ -58,7 +58,8 @@ export function buildNavGroups({ isAdmin = false, notifications = {} } = {}) {
       items: [
         {
           to: '/today',
-          label: 'Today',
+          // Dev, 2026-12-10: "rename today" → Follow-ups. Route stays /today.
+          label: 'Follow-ups',
           icon: 'Sun',
           badge: notifications.total,
           badgeUrgent: (notifications.overdue ?? 0) > 0
