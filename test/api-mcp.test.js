@@ -98,6 +98,8 @@ describe('GET/POST/DELETE /api/mcp (via api/leads.js?resource=mcp)', () => {
         // The sales funnel (migration 067, Dev 2026-12-09)
         'close_proposal', 'get_briefing', 'get_profile', 'get_sales_dashboard', 'list_proposals',
         'log_meeting', 'log_proposal', 'touch_proposal', 'update_my_profile', 'update_proposal',
+        // Quarterly partner check-ins (migration 069, Dev 2026-12-10)
+        'log_partner_checkin', 'list_partner_checkins_due',
       ].sort())
       await client.close()
     })

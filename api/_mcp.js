@@ -306,7 +306,7 @@ function buildServer(ctx = {}) {
   }, async (args, person) => toolResult(await callHandler(handlePartners, { method: 'POST', query: { resource: 'partners' }, body: { ...args.fields, created_by: person.id } })))
 
   tool('update_partner', {
-    description: `Update a partner by id — stage (${PARTNER_STAGE_KEYS.join(', ')}), notes, categories, follow-up dates, contact fields. There is no delete: move a dead partner to passed.`,
+    description: `Update a partner by id — stage (${PARTNER_STAGE_KEYS.join(', ')}), notes, categories, follow-up dates, contact fields, assigned_to (the owner: who brought them in and keeps in touch) and working_with (how else we work with them, a list). There is no delete: move a dead partner to passed.`,
     inputSchema: {
       id: z.union([z.string(), z.number()]).describe('Partner id'),
       fields: z.record(z.string(), z.unknown()).describe('Fields to update, e.g. {"stage": "in_conversation", "last_contact_date": "2026-10-16"}'),

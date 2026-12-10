@@ -4,6 +4,7 @@ import { useApp } from '../App'
 import {
   getTodayQueue,
   getFollowUpsDue,
+  getPartnerCheckinsDue,
   getEscalations,
   getTodayCounters,
   getTodayThresholds,
@@ -34,6 +35,8 @@ import StalenessBadge from '../components/StalenessBadge'
 import SnoozeMenu from '../components/SnoozeMenu'
 import LeadActionMenu from '../components/LeadActionMenu'
 import QuickLogBar from '../components/QuickLogBar'
+import PartnerCheckinForm from '../components/PartnerCheckinForm'
+import { nextCheckinDate } from '../lib/partnerCheckins'
 import LeadUpdateBox from '../components/LeadUpdateBox'
 import {
   Sun,
@@ -47,7 +50,8 @@ import {
   XCircle,
   Square,
   CheckSquare,
-  MessageSquarePlus
+  MessageSquarePlus,
+  Handshake
 } from 'lucide-react'
 
 // The pipeline owner sees the unassigned banner alongside admins. Matched
@@ -65,6 +69,7 @@ function Today() {
   const [loading, setLoading] = useState(true)
   const [queue, setQueue] = useState({ leads: [], total: 0 })
   const [followUps, setFollowUps] = useState([])
+  const [partnerCheckins, setPartnerCheckins] = useState([])
   const [escalations, setEscalations] = useState([])
   const [counters, setCounters] = useState({ overdueSLA: 0, touchesThisWeek: 0, touchesLastWeek: 0 })
   const [settings, setSettings] = useState(null)
@@ -144,6 +149,10 @@ function Today() {
       setCounters(ctrRes)
       setSettings(thresholds.raw)
       applyMovement(moveRes)
+
+      // Partners you own whose quarterly check-in is due (Dev, 2026-12-10).
+      // Its own read: a failure here must not blank the lead queue.
+      getPartnerCheckinsDue(currentPerson.id).then(setPartnerCheckins).catch(err => console.error('Partner check-ins failed:', err))
 
       if (showUnassigned) {
         getUnassignedLeads().then(setUnassigned).catch(err => console.error('Unassigned load failed:', err))
@@ -625,6 +634,26 @@ function Today() {
         )}
       </SectionCard>
 
+      {/* Partner check-ins — once a quarter, at least (Dev, 2026-12-10) */}
+      <SectionCard
+        icon={<Handshake size={16} />}
+        title="Partner check-ins"
+        subtitle="Your partners due their quarterly check-in: how they are doing, whether they see our mandates, anything interesting"
+      >
+        {partnerCheckins.length === 0 ? (
+          <EmptyState title="No partner check-ins due." />
+        ) : (
+          partnerCheckins.map(p => (
+            <PartnerCheckinRow
+              key={p.id}
+              partner={p}
+              currentPersonId={currentPerson.id}
+              onDone={() => setPartnerCheckins(list => list.filter(x => x.id !== p.id))}
+            />
+          ))
+        )}
+      </SectionCard>
+
       {/* Section 3 — Escalate to Dev */}
       <SectionCard
         icon={<Megaphone size={16} />}
@@ -647,6 +676,43 @@ function Today() {
           ))
         )}
       </SectionCard>
+    </div>
+  )
+}
+
+function PartnerCheckinRow({ partner, currentPersonId, onDone }) {
+  const [open, setOpen] = useState(false)
+  const due = nextCheckinDate(partner)
+  return (
+    <div style={{ borderBottom: '1px solid var(--gray-100)', padding: '12px 10px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+        <div style={{ flex: 1, minWidth: '220px' }}>
+          <span style={{ fontWeight: 500, color: 'var(--text)', fontSize: 'var(--fs-md)' }}>{partner.name}</span>
+          {partner.company_name && <span style={{ color: 'var(--text-muted)', fontSize: 'var(--fs-base)' }}> — {partner.company_name}</span>}
+          <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', marginTop: '2px' }}>
+            {due ? `Check-in due ${due}` : 'No contact on record'}
+            {partner.last_contact_date ? ` · last contact ${String(partner.last_contact_date).slice(0, 10)}` : ''}
+            {(partner.working_with || []).length > 0 ? ` · ${partner.working_with.join(', ')}` : ''}
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: '6px' }}>
+          <button className="btn btn-sm btn-primary" onClick={() => setOpen(v => !v)}>Check in</button>
+          <Link to="/partners" className="btn btn-sm btn-secondary">Partners</Link>
+          {partner.linkedin_url && (
+            <a href={partner.linkedin_url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-secondary" title="Open LinkedIn profile">
+              <ExternalLink size={14} />
+            </a>
+          )}
+        </div>
+      </div>
+      {open && (
+        <PartnerCheckinForm
+          partner={partner}
+          currentPersonId={currentPersonId}
+          onCancel={() => setOpen(false)}
+          onSaved={onDone}
+        />
+      )}
     </div>
   )
 }

@@ -11,7 +11,10 @@ const CATEGORIES = [
   { value: 'leads', label: '👤 Lead Management' },
   { value: 'outreach', label: '📧 Outreach Tracking' },
   { value: 'team', label: '👥 Team Features' },
-  { value: 'analytics', label: '📊 Analytics' }
+  { value: 'analytics', label: '📊 Analytics' },
+  { value: 'sellers', label: '🏪 Indian Sellers' },
+  // Sales SOPs (Dev, 2026-12-10): shown on /sops, not only here.
+  { value: 'sops', label: '📘 Sales SOPs' }
 ]
 
 const EMPTY_ARTICLE = {
