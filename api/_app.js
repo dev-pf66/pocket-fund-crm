@@ -48,6 +48,7 @@ export {
   getLeadTranscripts, getLeadTags, getFieldOptions, getLeadTypeOptions,
 } from '../src/lib/api/misc.js'
 export { getTodayQueue } from '../src/lib/api/today.js'
+export { logPartnerCheckin, getPartnerCheckinsDue, getPartnerCheckins } from '../src/lib/api/partners.js'
 export { getNotificationFeed } from '../src/lib/api/notifications.js'
 export { getScoreboard, currentWeekBounds } from '../src/lib/api/scoreboard.js'
 export {

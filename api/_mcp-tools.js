@@ -135,6 +135,19 @@ export function registerAppTools(tool) {
     return json(out)
   })
 
+  tool('log_partner_checkin', {
+    description: 'Log a quarterly partner check-in (Dev 2026-12-10: every active / in-conversation partner, at least once a quarter). Ask how they are doing, whether they have been seeing our mandates, and anything interesting; put the answers in note. Sets last contact to today and the next check-in 90 days out.',
+    inputSchema: {
+      partner_id: ID,
+      note: z.string().describe('What they said: how they are doing, whether they see our mandates, anything interesting'),
+    },
+  }, async ({ partner_id, note }, person) => json(await app.logPartnerCheckin(Number(partner_id), note, person.id)))
+
+  tool('list_partner_checkins_due', {
+    description: 'Partners whose quarterly check-in is due (or due within 7 days) for the session\'s person, overdue first.',
+    inputSchema: {},
+  }, async (_args, person) => json(await app.getPartnerCheckinsDue(person.id)))
+
   tool('dispose_lead', {
     description: 'Answer a lead\'s 30-day clock. dead → passed, needs a reason from list_field_options(dead_reason). later → reach_out_later, needs follow_up_date. investor / partner → passed with that reason. working → nothing wrong, resets the clock. Never archives or deletes.',
     inputSchema: {

@@ -30,14 +30,14 @@ const appJsx = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8
 const routeExists = (path) => appJsx.includes(`path="${path}"`)
 
 describe('the menu is short', () => {
-  it('gives an analyst 14 items (12 plus Sales and My profile, Dec 2026)', () => {
-    expect(navRoutes(analyst)).toHaveLength(14)
+  it('gives an analyst 15 items (12 plus Sales, My profile and SOPs, Dec 2026)', () => {
+    expect(navRoutes(analyst)).toHaveLength(15)
   })
 
-  it('gives the daily group 4 items for an analyst, 4 for an admin', () => {
+  it('gives the daily group 5 items for an analyst, 5 for an admin (SOPs added Dec 2026)', () => {
     const daily = (o) => buildNavGroups(o).find(g => g.label === 'Daily Work').items
-    expect(daily(analyst)).toHaveLength(4)
-    expect(daily(admin)).toHaveLength(4)
+    expect(daily(analyst)).toHaveLength(5)
+    expect(daily(admin)).toHaveLength(5)
   })
 
   it('drops a group entirely when nothing in it is visible', () => {

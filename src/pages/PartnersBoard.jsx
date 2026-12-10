@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { getPartners, createPartner, updatePartner, movePartner, deletePartner } from '../lib/crm-api'
+import { getPartners, createPartner, updatePartner, movePartner, deletePartner, getPartnerCheckins } from '../lib/crm-api'
 import { useApp } from '../App'
 import { useToast } from '../components/Toast'
 import { useSessionState } from '../hooks/useSessionState'
@@ -11,6 +11,9 @@ import { PARTNER_STAGES, categoryKeyFromLabel } from '../lib/partners'
 import { BoardColumnHeader, BoardColumnEmpty } from '../components/BoardColumn'
 import FollowUpBadge from '../components/FollowUpBadge'
 import { daysUntil, followUpStatus } from '../lib/followUpBadge'
+import PartnerCheckinForm from '../components/PartnerCheckinForm'
+import { WORKING_WITH_OPTIONS, isCheckinDue, nextCheckinDate } from '../lib/partnerCheckins'
+import { istToday } from '../lib/dateUtils'
 
 
 
@@ -171,6 +174,8 @@ function PartnersBoard() {
 
   const [searchQuery, setSearchQuery] = useSessionState('pb:searchQuery', '')
   const [categoryFilter, setCategoryFilter] = useSessionState('pb:categoryFilter', 'all')
+  // Owner (Dev, 2026-12-10): all · mine · unowned · one person's id.
+  const [ownerFilter, setOwnerFilter] = useSessionState('pb:ownerFilter', 'all')
   const [selectedIds, setSelectedIds] = useState(() => new Set())
   const [bulkBusy, setBulkBusy] = useState(false)
   const [bulkStage, setBulkStage] = useState('')
@@ -245,6 +250,9 @@ function PartnersBoard() {
     return partners.filter(p => {
       if (showOnlyDue && !dueIds.has(p.id)) return false
       if (categoryFilter !== 'all' && !(p.categories || []).includes(categoryFilter)) return false
+      if (ownerFilter === 'mine' && p.assigned_to !== currentPerson?.id) return false
+      if (ownerFilter === 'unowned' && p.assigned_to != null) return false
+      if (!['all', 'mine', 'unowned'].includes(ownerFilter) && String(p.assigned_to) !== String(ownerFilter)) return false
       if (!q) return true
       return (
         (p.name || '').toLowerCase().includes(q) ||
@@ -254,7 +262,7 @@ function PartnersBoard() {
         (p.notes || '').toLowerCase().includes(q)
       )
     })
-  }, [partners, searchQuery, categoryFilter, showOnlyDue, dueFollowUps])
+  }, [partners, searchQuery, categoryFilter, ownerFilter, currentPerson, showOnlyDue, dueFollowUps])
 
   function partnersInStage(stage) {
     return filteredPartners.filter(p => p.stage === stage)
@@ -487,6 +495,19 @@ function PartnersBoard() {
           ))}
         </select>
 
+        <select
+          value={ownerFilter}
+          onChange={e => setOwnerFilter(e.target.value)}
+          className="form-control"
+          style={{ width: 'auto', fontSize: 'var(--fs-base)' }}
+          aria-label="Filter by owner"
+        >
+          <option value="all">All owners</option>
+          <option value="mine">My partners</option>
+          <option value="unowned">No owner</option>
+          {(people || []).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+
         <button className="btn btn-sm btn-secondary" onClick={toggleSelectAll} disabled={filteredPartners.length === 0}>
           {filteredPartners.length > 0 && filteredPartners.every(p => selectedIds.has(p.id)) ? 'Deselect all' : 'Select all shown'}
         </button>
@@ -648,6 +669,7 @@ function PartnersBoard() {
                       key={p.id}
                       partner={p}
                       creator={peopleById[p.created_by]}
+                      owner={peopleById[p.assigned_to]}
                       onEdit={() => setEditingPartner(p)}
                       onDragStart={handleDragStart}
                       selected={selectedIds.has(p.id)}
@@ -693,7 +715,8 @@ function PartnersBoard() {
   )
 }
 
-function PartnerCard({ partner, creator, onEdit, onDragStart, selected, onToggleSelect }) {
+function PartnerCard({ partner, creator, owner, onEdit, onDragStart, selected, onToggleSelect }) {
+  const checkinDue = isCheckinDue(partner, istToday())
   const cats = (partner.categories || []).map(k => ({
     key: k,
     label: labelForCategory(k),
@@ -743,9 +766,20 @@ function PartnerCard({ partner, creator, onEdit, onDragStart, selected, onToggle
         </div>
       )}
 
-      {creator?.name && (
-        <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)', fontStyle: 'italic', marginBottom: '4px' }}>
-          Added by {creator.name}
+      <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)', marginBottom: '4px' }}>
+        {owner?.name ? <>Owner: <strong>{owner.name}</strong></> : <em>No owner</em>}
+        {creator?.name && creator.id !== owner?.id && <span style={{ fontStyle: 'italic' }}> · added by {creator.name}</span>}
+      </div>
+
+      {(partner.working_with || []).length > 0 && (
+        <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-2)', marginBottom: '4px' }}>
+          {partner.working_with.join(' · ')}
+        </div>
+      )}
+
+      {checkinDue && (
+        <div style={{ fontSize: 'var(--fs-xs)', color: '#b45309', fontWeight: 500, marginBottom: '4px' }}>
+          Quarterly check-in due {nextCheckinDate(partner) || 'now'}
         </div>
       )}
 
@@ -923,6 +957,7 @@ function MobilePartnerCard({ partner, stages, onEdit, onDelete, onMove }) {
 }
 
 function PartnerForm({ partner, onClose, onSave, availableCategories, onAddCustomCategory }) {
+  const { currentPerson, people } = useApp()
   const [form, setForm] = useState({
     name: partner?.name || '',
     categories: Array.isArray(partner?.categories) && partner.categories.length
@@ -938,9 +973,34 @@ function PartnerForm({ partner, onClose, onSave, availableCategories, onAddCusto
     audience_size: partner?.audience_size || '',
     next_follow_up_date: partner?.next_follow_up_date || '',
     last_contact_date: partner?.last_contact_date || '',
-    notes: partner?.notes || ''
+    notes: partner?.notes || '',
+    assigned_to: partner ? (partner.assigned_to ?? '') : (currentPerson?.id ?? ''),
+    working_with: Array.isArray(partner?.working_with) ? partner.working_with : []
   })
   const [saving, setSaving] = useState(false)
+  const [customWorkingWith, setCustomWorkingWith] = useState('')
+  const [checkins, setCheckins] = useState([])
+  const [showCheckin, setShowCheckin] = useState(false)
+
+  useEffect(() => {
+    if (!partner?.id) return
+    getPartnerCheckins(partner.id).then(setCheckins).catch(() => setCheckins([]))
+  }, [partner?.id])
+
+  function toggleWorkingWith(label) {
+    setForm(prev => ({
+      ...prev,
+      working_with: prev.working_with.includes(label)
+        ? prev.working_with.filter(x => x !== label)
+        : [...prev.working_with, label]
+    }))
+  }
+
+  function addCustomWorkingWith() {
+    const v = customWorkingWith.trim()
+    if (v && !form.working_with.includes(v)) setForm(prev => ({ ...prev, working_with: [...prev.working_with, v] }))
+    setCustomWorkingWith('')
+  }
 
   function update(field, value) {
     setForm(prev => ({ ...prev, [field]: value }))
@@ -955,6 +1015,7 @@ function PartnerForm({ partner, onClose, onSave, availableCategories, onAddCusto
       const payload = { ...form }
       if (!payload.next_follow_up_date) payload.next_follow_up_date = null
       if (!payload.last_contact_date) payload.last_contact_date = null
+      payload.assigned_to = payload.assigned_to === '' || payload.assigned_to == null ? null : Number(payload.assigned_to)
       await onSave(payload)
     } finally {
       setSaving(false)
@@ -1090,6 +1151,43 @@ function PartnerForm({ partner, onClose, onSave, availableCategories, onAddCusto
             />
           </div>
 
+          <div className="form-row">
+            <div className="form-group">
+              <label>Owner</label>
+              <select value={form.assigned_to} onChange={e => update('assigned_to', e.target.value)}>
+                <option value="">No owner</option>
+                {(people || []).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+              <small style={{ color: 'var(--text-muted)' }}>Who brought them in and keeps in touch</small>
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label>How else we work with them</label>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+              {[...WORKING_WITH_OPTIONS, ...form.working_with.filter(x => !WORKING_WITH_OPTIONS.includes(x))].map(label => (
+                <button
+                  key={label}
+                  type="button"
+                  className={`btn btn-sm ${form.working_with.includes(label) ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => toggleWorkingWith(label)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: '6px', marginTop: '6px' }}>
+              <input
+                type="text"
+                value={customWorkingWith}
+                onChange={e => setCustomWorkingWith(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCustomWorkingWith() } }}
+                placeholder="Something else? Type it and press Enter"
+                style={{ flex: 1 }}
+              />
+            </div>
+          </div>
+
           <div className="form-group">
             <label>Notes</label>
             <textarea
@@ -1099,6 +1197,41 @@ function PartnerForm({ partner, onClose, onSave, availableCategories, onAddCusto
               placeholder="Why this partner, conversation history, etc."
             />
           </div>
+
+          {partner?.id && (
+            <div className="form-group">
+              <label>Quarterly check-ins</label>
+              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', marginBottom: '6px' }}>
+                Next one due {nextCheckinDate({ ...partner, next_follow_up_date: form.next_follow_up_date, last_contact_date: form.last_contact_date }) || 'now'}.
+                Ask how they are doing, whether they have been seeing our mandates, and anything interesting.
+              </div>
+              {!showCheckin && (
+                <button type="button" className="btn btn-sm btn-secondary" onClick={() => setShowCheckin(true)}>Log a check-in</button>
+              )}
+              {showCheckin && (
+                <PartnerCheckinForm
+                  partner={partner}
+                  currentPersonId={currentPerson?.id}
+                  onCancel={() => setShowCheckin(false)}
+                  onSaved={async (updated) => {
+                    setShowCheckin(false)
+                    if (updated) setForm(prev => ({ ...prev, last_contact_date: updated.last_contact_date || '', next_follow_up_date: updated.next_follow_up_date || '' }))
+                    setCheckins(await getPartnerCheckins(partner.id).catch(() => checkins))
+                  }}
+                />
+              )}
+              {checkins.length > 0 && (
+                <ul style={{ margin: '8px 0 0', paddingLeft: '18px', fontSize: 'var(--fs-sm)' }}>
+                  {checkins.map(c => (
+                    <li key={c.id} style={{ marginBottom: '4px', whiteSpace: 'pre-wrap' }}>
+                      <strong>{String(c.created_at).slice(0, 10)}</strong>
+                      {c.person_id && ` · ${(people || []).find(p => p.id === c.person_id)?.name || 'someone'}`}: {c.note}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
 
           <div className="form-actions">
             <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>

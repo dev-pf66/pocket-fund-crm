@@ -66,6 +66,8 @@ export function buildNavGroups({ isAdmin = false, notifications = {} } = {}) {
         },
         { to: '/outreach', label: 'Tracker', icon: 'Target' },
         { to: '/cold-calls', label: 'Cold Calls', icon: 'PhoneCall' },
+        // Dev, 2026-12-10: how we run meetings and take leads forward. Everyone reads them.
+        { to: '/sops', label: 'SOPs', icon: 'BookOpen' },
         { to: '/outreach-admin', label: 'Log', icon: 'ClipboardList' },
       ],
     },

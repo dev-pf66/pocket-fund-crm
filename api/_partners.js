@@ -18,6 +18,8 @@ const supabase = createClient(supabaseUrl, supabaseKey)
 const FIELDS = [
   'name', 'categories', 'stage', 'company_name', 'industry', 'url', 'linkedin_url',
   'email', 'handle', 'audience_size', 'notes', 'next_follow_up_date', 'last_contact_date',
+  // Owner + how we work with them (migration 069, Dev 2026-12-10)
+  'assigned_to', 'working_with',
 ]
 
 export async function handlePartners(req, res) {
@@ -99,6 +101,8 @@ async function handlePost(req, res) {
     const insert = pick(body)
     insert.name = String(body.name).trim()
     if (body.created_by !== undefined) insert.created_by = body.created_by
+    // The owner defaults to whoever adds the partner (Dev 2026-12-10).
+    if (insert.assigned_to === undefined && insert.created_by != null) insert.assigned_to = insert.created_by
 
     const { data, error } = await supabase.from('crm_partners').insert(insert).select().single()
     if (error) throw error
