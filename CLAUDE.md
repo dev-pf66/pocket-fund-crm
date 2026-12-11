@@ -482,6 +482,19 @@ Unlike marseille, this worktree is simple: `origin` = github.com/dev-pf66/pocket
   weaker Tracker. Queue's unique affordance was the import-batch grouping — that's what an
   analyst gives up.
 
+- **Existing clients (Dev, 2026-12-11, migration 072, `/clients`, `src/lib/api/clients.js`,
+  `src/lib/clientHealth.js`).** "We can see each client the work thats been happening and what are
+  the touch points and what are we doing good or not good." A client is a `crm_leads` row at stage
+  `client`; nothing new to keep in step. Touch points are its activities (a `note` and an
+  `outreach_batch` are NOT a client touch; SOP 3: 7 days green, 14 the limit). The work is
+  `crm_sellers.client_lead_id` (set "For client" on the seller form), `sent_to_client_at` (a deal
+  sent: one of the 3 a month) and `meeting_date` (an owner conversation), plus a weekly
+  `outreach_batch` activity carrying `outreach_count`. Buy-side clients are judged against the
+  promise (3 deals / 10-20 conversations / 500+ outreach a month); a `Mandate: Sell-side` tag
+  switches the funnel checks off. Pace runs one week behind the calendar (`paceFraction`) so nobody
+  is "behind" on the 1st. A missing outreach count is flagged as missing, never read as zero.
+  Guardrail: `test/client-health.test.js`.
+
 ## Dev environment
 
 - Stack: Vite 7 + React 19 + react-router 7 + supabase-js; serverless functions in `api/` (plain JS, Vercel style).

@@ -30,8 +30,8 @@ const appJsx = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8
 const routeExists = (path) => appJsx.includes(`path="${path}"`)
 
 describe('the menu is short', () => {
-  it('gives an analyst 15 items (12 plus Sales, My profile and SOPs, Dec 2026)', () => {
-    expect(navRoutes(analyst)).toHaveLength(15)
+  it('gives an analyst 16 items (12 plus Sales, My profile, SOPs and Clients, Dec 2026)', () => {
+    expect(navRoutes(analyst)).toHaveLength(16)
   })
 
   it('gives the daily group 5 items for an analyst, 5 for an admin (SOPs added Dec 2026)', () => {
@@ -109,7 +109,7 @@ describe('what stays', () => {
     expect(pipelines).toEqual(
       expect.arrayContaining(['/pipeline', '/pe-os', '/sellers', '/investors', '/partners', '/italy'])
     )
-    expect(pipelines).toHaveLength(6) // analyst; admins also get Old Leads (Dec 2026)
+    expect(pipelines).toHaveLength(7) // analyst, Clients added 2026-12-11; admins also get Old Leads (Dec 2026)
   })
 
   it('shows Sales (Insights) and My profile (Setup) to everyone, each with a real route', () => {
