@@ -133,3 +133,60 @@ describe('goals', () => {
     expect(monthBounds('2027-02-10')).toEqual({ start: '2027-02-01', end: '2027-02-28' })
   })
 })
+
+// Dev, 2026-12-11: "first calls are fine. meeting booked is with a first time
+// person - could be partner, buyer, seller. after that its follow up meetings."
+describe('meetings held = first time with a person; the rest are follow-ups', () => {
+  const range = { start: '2026-12-01', end: '2026-12-31' }
+
+  it('a first call counts as a meeting held', () => {
+    const f = funnelCounts({ activities: [{ id: 1, lead_id: 7, activity_type: 'call', activity_date: '2026-12-03', logged_by: 2 }], ...range })
+    expect(f).toMatchObject({ meetingsHeld: 1, followUpMeetings: 0 })
+  })
+
+  it('someone met before the period is a follow-up now, not a new meeting', () => {
+    const f = funnelCounts({
+      priorActivities: [{ id: 1, lead_id: 7, activity_type: 'meeting', activity_date: '2026-10-12', logged_by: 1 }],
+      activities: [{ id: 2, lead_id: 7, activity_type: 'call', activity_date: '2026-12-01', logged_by: 1 }],
+      ...range,
+    })
+    expect(f).toMatchObject({ meetingsHeld: 0, followUpMeetings: 1 })
+  })
+
+  it('the second meeting in the same month is a follow-up', () => {
+    const f = funnelCounts({
+      activities: [
+        { id: 1, lead_id: 7, activity_type: 'meeting', activity_date: '2026-12-02', logged_by: 24 },
+        { id: 2, lead_id: 7, activity_type: 'call', activity_date: '2026-12-09', logged_by: 24 },
+      ],
+      ...range,
+    })
+    expect(f).toMatchObject({ meetingsHeld: 1, followUpMeetings: 1 })
+  })
+
+  it('a no-show is not the first meeting; the one that happened is', () => {
+    const f = funnelCounts({
+      priorActivities: [{ id: 1, lead_id: 7, activity_type: 'meeting', activity_date: '2026-11-20', meeting_outcome: 'no_show', logged_by: 24 }],
+      activities: [{ id: 2, lead_id: 7, activity_type: 'meeting', activity_date: '2026-12-04', logged_by: 24 }],
+      ...range,
+    })
+    expect(f).toMatchObject({ meetingsHeld: 1, followUpMeetings: 0 })
+  })
+
+  it('the first meeting is credited to whoever logged it', () => {
+    const activities = [
+      { id: 1, lead_id: 7, activity_type: 'meeting', activity_date: '2026-12-02', logged_by: 24 },
+      { id: 2, lead_id: 7, activity_type: 'meeting', activity_date: '2026-12-05', logged_by: 1 },
+    ]
+    expect(funnelCounts({ activities, ...range, personId: 24 })).toMatchObject({ meetingsHeld: 1, followUpMeetings: 0 })
+    expect(funnelCounts({ activities, ...range, personId: 1 })).toMatchObject({ meetingsHeld: 0, followUpMeetings: 1 })
+  })
+
+  it('notes and emails are neither', () => {
+    const f = funnelCounts({ activities: [
+      { id: 1, lead_id: 7, activity_type: 'note', activity_date: '2026-12-02' },
+      { id: 2, lead_id: 8, activity_type: 'email', activity_date: '2026-12-02' },
+    ], ...range })
+    expect(f).toMatchObject({ meetingsHeld: 0, followUpMeetings: 0 })
+  })
+})

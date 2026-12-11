@@ -15,6 +15,7 @@ import {
   DEFAULT_PROPOSAL_TERMS, PROPOSAL_REASONS, MEETING_OUTCOMES, LEAD_SOURCES,
   BOOKED_STALE_DAYS, REPLY_STALE_DAYS, PARTNER_TOUCH_DAYS,
 } from '../salesFunnel.js'
+import { FIRST_MEETING_ACTIVITY_TYPES } from '../meetingCounts.js'
 
 const PROPOSAL_SELECT = '*, lead:lead_id(id, name, firm_name, stage), owner:owner_id(id, name)'
 const money = (n) => (n == null ? '' : `$${Number(n).toLocaleString('en-US')}`)
@@ -199,10 +200,16 @@ export function normaliseGoals(goals) {
 const ENGAGED = ['responded', 'meeting_booked', 'warm_active', 'reach_out_later']
 
 async function loadMonth({ start, end }) {
-  const [activities, stageEvents, proposals, partners] = await Promise.all([
+  const [activities, priorActivities, stageEvents, proposals, partners] = await Promise.all([
     fetchAllRows(() => supabase.from('crm_lead_activities')
       .select('id, lead_id, activity_type, activity_date, created_at, logged_by, meeting_outcome, source')
       .gte('activity_date', start).lte('activity_date', `${end}T23:59:59`).order('id')),
+    // Meetings and calls before the period: a lead met before is a follow-up
+    // now, not a new meeting (funnelCounts, Dev 2026-12-11).
+    fetchAllRows(() => supabase.from('crm_lead_activities')
+      .select('id, lead_id, activity_type, activity_date, created_at, logged_by, meeting_outcome')
+      .in('activity_type', FIRST_MEETING_ACTIVITY_TYPES)
+      .lt('activity_date', start).order('id')),
     fetchAllRows(() => supabase.from('crm_lead_stage_events')
       .select('lead_id, to_stage, changed_at, changed_by')
       .gte('changed_at', start).lte('changed_at', `${end}T23:59:59`).order('id')),
@@ -210,7 +217,7 @@ async function loadMonth({ start, end }) {
     fetchAllRows(() => supabase.from('crm_partners')
       .select('id, name, company_name, stage, created_by, created_at, updated_at, last_contact_date').order('id')),
   ])
-  return { activities, stageEvents, proposals, partners }
+  return { activities, priorActivities, stageEvents, proposals, partners }
 }
 
 async function loadEngagedLeads(personId = null) {
@@ -275,7 +282,7 @@ export async function getSalesDashboard({ start, end, people = [] } = {}) {
       bookedNoOutcome: mine.filter(l => l.stage === 'meeting_booked' && daysSince(l.last_activity_date || l.created_at, now) >= BOOKED_STALE_DAYS).length,
       partnersAdded: month.partners.filter(x => x.created_by === p.id && inMonth(x.created_at, start, end)).length,
     }
-  }).filter(r => r.meetingsHeld || r.proposalsSent || r.clientsSigned || r.openProposals || r.repliesWaiting || r.bookedNoOutcome || r.partnersAdded)
+  }).filter(r => r.meetingsHeld || r.followUpMeetings || r.proposalsSent || r.clientsSigned || r.openProposals || r.repliesWaiting || r.bookedNoOutcome || r.partnersAdded)
 
   const sources = {}
   for (const a of month.activities) {

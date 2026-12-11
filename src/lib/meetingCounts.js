@@ -67,6 +67,24 @@ export const isMeetingHeld = (activity) =>
   MEETING_HELD_ACTIVITY_TYPES.includes(activity?.activity_type) &&
   !['no_show', 'rescheduled'].includes(activity?.meeting_outcome)
 
+/**
+ * The sales funnel's "meetings held" (Dev, 2026-12-11): "first calls are fine.
+ * meeting booked is with a first time person - could be partner, buyer, seller.
+ * after that its follow up meetings."
+ *
+ * So the funnel counts a person once, on their FIRST held meeting or call ever,
+ * and every later held meeting or call with them is a follow-up. A call counts
+ * here (unlike isMeetingHeld above) because only the first one counts: a
+ * gatekeeper pickup is not logged as a call activity, and a repeat call with a
+ * client is a follow-up, not a new meeting. The scoreboard and the Monday digest
+ * still use isMeetingHeld.
+ */
+export const FIRST_MEETING_ACTIVITY_TYPES = ['meeting', 'call']
+
+export const isConversationHeld = (activity) =>
+  FIRST_MEETING_ACTIVITY_TYPES.includes(activity?.activity_type) &&
+  !['no_show', 'rescheduled'].includes(activity?.meeting_outcome)
+
 /** Did this stage event record a meeting being booked? */
 export const isMeetingBooked = (event) =>
   canonicalStage(event?.to_stage) === MEETING_BOOKED_STAGE
