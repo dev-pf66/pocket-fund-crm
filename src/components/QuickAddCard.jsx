@@ -8,6 +8,7 @@ import { useToast } from './Toast'
 
 const STAGE_LABELS = {
   outreach: 'New Leads (Outreach)',
+  accepted: 'Accepted (no reply yet)',
   responded: 'Responded',
   meeting_booked: 'Meeting Booked',
   warm_active: 'Warm Leads (Active)',

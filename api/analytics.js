@@ -46,6 +46,7 @@ export default async function handler(req, res) {
     // Calculate analytics
     const stages = {
       outreach: leads.filter(l => l.stage === 'outreach').length,
+      accepted: leads.filter(l => l.stage === 'accepted').length,
       responded: leads.filter(l => l.stage === 'responded').length,
       meeting_booked: leads.filter(l => l.stage === 'meeting_booked').length,
       warm_active: leads.filter(l => l.stage === 'warm_active').length,

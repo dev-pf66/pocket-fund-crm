@@ -266,7 +266,7 @@ curl -X POST \
 
 **400 Response** (invalid enum):
 ```json
-{ "success": false, "error": "Invalid stage. Must be one of: outreach, responded, meeting_booked, warm_active, client, passed" }
+{ "success": false, "error": "Invalid stage. Must be one of: outreach, accepted, responded, meeting_booked, warm_active, client, reach_out_later, passed" }
 ```
 
 ---
@@ -1116,6 +1116,7 @@ Pipeline stages a lead progresses through:
 | Value | Description |
 |-------|-------------|
 | `outreach` | Freshly added through first contact, no response yet |
+| `accepted` | Accepted our LinkedIn request but has not replied yet (Dev, 2026-12-11). Not engaged: off Today and reminders, like `outreach` |
 | `responded` | Replied to outreach |
 | `meeting_booked` | Agreed to a meeting — meeting hasn't happened yet |
 | `warm_active` | Post-meeting: warm or in active conversation |

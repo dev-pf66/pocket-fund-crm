@@ -55,7 +55,7 @@ export const STALE_SURFACE_WINDOW_DAYS = 30
  * Mirrors STAGE_ORDER in src/lib/api/leads.js. `passed` and `reach_out_later`
  * sit outside it and never require anything.
  */
-const STAGE_SEQUENCE = ['outreach', 'responded', 'meeting_booked', 'warm_active', 'client']
+const STAGE_SEQUENCE = ['outreach', 'accepted', 'responded', 'meeting_booked', 'warm_active', 'client']
 const rank = (stage) => STAGE_SEQUENCE.indexOf(stage)
 
 /**

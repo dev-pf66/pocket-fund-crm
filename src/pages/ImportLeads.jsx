@@ -11,6 +11,7 @@ import { normalizePhone, DIAL_CODES } from '../lib/phone'
 // Map CSV display names to the canonical DB stage keys.
 const STAGE_MAP = {
   'new lead / outreach': 'outreach', 'new lead': 'outreach', 'cold outreach': 'outreach', 'outreach': 'outreach',
+  'accepted': 'accepted', 'connection accepted': 'accepted', 'request accepted': 'accepted',
   'responded': 'responded', 'response': 'responded',
   'meeting booked': 'meeting_booked', 'meeting_booked': 'meeting_booked', 'meeting scheduled': 'meeting_booked',
   'warm / active': 'warm_active', 'warm_active': 'warm_active', 'warm active': 'warm_active', 'warm lead': 'warm_active', 'active': 'warm_active', 'active conversation': 'warm_active',

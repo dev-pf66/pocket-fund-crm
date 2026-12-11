@@ -419,6 +419,7 @@ function LeadForm({ onClose, onSave, lead = null }) {
               <label>Stage</label>
               <select name="stage" value={formData.stage} onChange={handleChange}>
                 <option value="outreach">New Lead / Outreach</option>
+                <option value="accepted">Accepted (no reply yet)</option>
                 <option value="responded">Responded</option>
                 <option value="meeting_booked">Meeting Booked</option>
                 <option value="warm_active">Warm / Active</option>
