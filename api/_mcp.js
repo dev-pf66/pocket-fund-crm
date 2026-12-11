@@ -132,7 +132,7 @@ function buildServer(ctx = {}) {
     description: 'List or search leads in the CRM pipeline, or fetch one by id. Archived leads are excluded unless include_archived is true.',
     inputSchema: {
       id: z.string().optional().describe('Fetch a single lead by this id'),
-      stage: z.string().optional().describe('e.g. outreach, responded, meeting_booked, warm_active, client, reach_out_later, passed'),
+      stage: z.string().optional().describe('e.g. outreach, accepted, responded, meeting_booked, warm_active, client, reach_out_later, passed'),
       lead_type: z.string().optional().describe('Admin-managed list — an invalid value comes back as a 400 naming the current options'),
       limit: z.number().int().positive().max(1000).optional(),
       include_archived: z.boolean().optional(),

@@ -24,7 +24,10 @@ import { istToday, istAddDays } from '../dateUtils.js'
 // no-reply); 'meeting_booked' sits right after 'responded' and means the
 // lead has AGREED to meet, not that the meeting happened — the meeting
 // itself moves the lead on into 'warm_active' (old warm_lead + active_conversation).
-const STAGE_ORDER = ['outreach', 'responded', 'meeting_booked', 'warm_active', 'client']
+// 'accepted' (Dev, 2026-12-11) sits between 'outreach' and 'responded': they
+// accepted our LinkedIn request but have not replied yet. Not engaged, so it
+// stays off Today, reminders and the engaged counts, like 'outreach'.
+const STAGE_ORDER = ['outreach', 'accepted', 'responded', 'meeting_booked', 'warm_active', 'client']
 const stageRank = (stage) => STAGE_ORDER.indexOf(stage)
 
 /**
@@ -616,6 +619,7 @@ export async function getStaleLeads(personId = null) {
 
     const thresholds = {
       outreach: settings.cold_outreach_threshold,
+      accepted: settings.cold_outreach_threshold,
       responded: settings.warm_lead_threshold, // Responded is in the warming phase — reuse warm threshold
       meeting_booked: settings.active_conversation_threshold, // Booked meetings go stale as fast as active talks
       warm_active: settings.active_conversation_threshold,
@@ -847,6 +851,7 @@ export function calculateStaleness(lead, settings) {
 
   const thresholds = {
     outreach: settings.cold_outreach_threshold,
+    accepted: settings.cold_outreach_threshold,
     responded: settings.warm_lead_threshold,
     meeting_booked: settings.active_conversation_threshold,
     warm_active: settings.active_conversation_threshold,

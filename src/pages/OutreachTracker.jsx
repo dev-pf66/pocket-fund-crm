@@ -933,6 +933,7 @@ Sarah Johnson,Growth Partners,https://linkedin.com/in/sarahjohnson,Family Office
               <label>Stage</label>
               <select value={newLeadForm.stage} onChange={(e) => setNewLeadForm({ ...newLeadForm, stage: e.target.value })}>
                 <option value="outreach">New Lead / Outreach</option>
+                <option value="accepted">Accepted (no reply yet)</option>
                 <option value="responded">Responded</option>
                 <option value="meeting_booked">Meeting Booked</option>
                 <option value="warm_active">Warm / Active</option>
@@ -1479,7 +1480,7 @@ Sarah Johnson,Growth Partners,https://linkedin.com/in/sarahjohnson,Family Office
 }
 
 const STAGE_LABELS = {
-  cold_outreach: 'Cold Outreach', outreach: 'Outreach', responded: 'Responded',
+  cold_outreach: 'Cold Outreach', outreach: 'Outreach', accepted: 'Accepted', responded: 'Responded',
   meeting_booked: 'Meeting Booked', warm_active: 'Warm / Active', client: 'Client', passed: 'Passed'
 }
 

@@ -18,6 +18,7 @@ import { useIsMobileDevice } from '../hooks/useIsMobileDevice'
 
 const STAGES = [
   { key: 'outreach', label: 'New Leads (Outreach)', color: '#60a5fa' },
+  { key: 'accepted', label: 'Accepted (no reply yet)', color: '#818cf8' },
   { key: 'responded', label: 'Responded', color: '#06b6d4' },
   { key: 'meeting_booked', label: 'Meeting Booked', color: '#ec4899' },
   { key: 'warm_active', label: 'Warm Leads (Active)', color: '#fbbf24' },

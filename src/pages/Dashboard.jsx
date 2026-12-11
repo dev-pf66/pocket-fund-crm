@@ -68,6 +68,7 @@ export { DEFAULT_DAILY_TARGET, DEFAULT_WEEKLY_TARGET, dailyTargetOf, weeklyTarge
 
 const PIPELINE_SEGMENTS = [
   { key: 'outreach',       label: 'Outreach', color: '#60a5fa' },
+  { key: 'accepted',       label: 'Accepted', color: '#818cf8' },
   { key: 'responded',      label: 'Responded', color: '#06b6d4' },
   { key: 'meeting_booked', label: 'Meeting',   color: '#ec4899' },
   { key: 'warm_active',    label: 'Warm',      color: '#fbbf24' },

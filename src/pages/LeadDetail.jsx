@@ -147,6 +147,7 @@ function InlineField({ value, onSave, type = 'text', options = null, placeholder
 
 const STAGE_OPTIONS = [
   { value: 'outreach', label: 'New Lead / Outreach' },
+  { value: 'accepted', label: 'Accepted (no reply yet)' },
   { value: 'responded', label: 'Responded' },
   { value: 'meeting_booked', label: 'Meeting Booked' },
   { value: 'warm_active', label: 'Warm / Active' },
@@ -702,6 +703,7 @@ function LeadDetail() {
                   onChange={(e) => setEditedLead({ ...editedLead, stage: e.target.value })}
                 >
                   <option value="outreach">New Lead / Outreach</option>
+                  <option value="accepted">Accepted (no reply yet)</option>
                   <option value="responded">Responded</option>
                   <option value="meeting_booked">Meeting Booked</option>
                   <option value="warm_active">Warm / Active</option>

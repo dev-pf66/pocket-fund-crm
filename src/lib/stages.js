@@ -4,6 +4,7 @@
 // column labels ("New Leads" etc.); this is the compact/chip vocabulary.
 export const STAGE_META = {
   outreach:       { label: 'Outreach', color: '#60a5fa' },
+  accepted:       { label: 'Accepted', color: '#818cf8' },
   responded:      { label: 'Responded', color: '#06b6d4' },
   meeting_booked: { label: 'Meeting',   color: '#ec4899' },
   warm_active:    { label: 'Warm',      color: '#fbbf24' },
