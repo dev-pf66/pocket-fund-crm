@@ -75,6 +75,8 @@ export function buildNavGroups({ isAdmin = false, notifications = {} } = {}) {
       label: 'Pipelines',
       items: [
         { to: '/pipeline', label: 'Pipeline', icon: 'Users' },
+        // Dev, 2026-12-11: each signed client, the work for them, the touch points, what is and is not going well.
+        { to: '/clients', label: 'Clients', icon: 'BadgeCheck' },
         { to: '/pe-os', label: 'PE OS', icon: 'Presentation' },
         { to: '/sellers', label: 'Indian Sellers', icon: 'Store' },
         { to: '/italy', label: 'Italy Pipeline', icon: 'Globe' },

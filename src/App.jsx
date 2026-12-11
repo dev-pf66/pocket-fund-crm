@@ -65,6 +65,8 @@ const SellersBoard = lazyWithRetry(() => import('./pages/SellersBoard'))
 const ItalyBoard = lazyWithRetry(() => import('./pages/ItalyBoard'))
 const Notifications = lazyWithRetry(() => import('./pages/Notifications'))
 const Sales = lazyWithRetry(() => import('./pages/Sales'))
+const Clients = lazyWithRetry(() => import('./pages/Clients'))
+const ClientDetail = lazyWithRetry(() => import('./pages/ClientDetail'))
 const Profile = lazyWithRetry(() => import('./pages/Profile'))
 
 // Signed out on the OAuth consent URL: sign in right here, then land back on
@@ -219,6 +221,9 @@ function AppContent() {
                   built-in admin check). The other admin pages stay gated. */}
               <Route path="analytics" element={<Analytics />} />
               <Route path="sales" element={<Sales />} />
+              {/* Existing clients (Dev, 2026-12-11). Per-person under RLS like every lead read. */}
+              <Route path="clients" element={<Clients />} />
+              <Route path="clients/:id" element={<ClientDetail />} />
               <Route path="profile" element={<Profile />} />
               {/* Investors is the shared contact book — whole team can see it. */}
               <Route path="investors" element={<Investors />} />

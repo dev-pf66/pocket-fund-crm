@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { getSellers, createSeller, updateSeller, moveSeller, deleteSeller } from '../lib/crm-api'
+import { getSellers, createSeller, updateSeller, moveSeller, deleteSeller, getClientOptions } from '../lib/crm-api'
 import { useApp } from '../App'
 import { useToast } from '../components/Toast'
 import { useSessionState } from '../hooks/useSessionState'
@@ -575,9 +575,21 @@ function SellerForm({ seller, people, onClose, onSave }) {
     next_follow_up_date: seller?.next_follow_up_date || '',
     last_contact_date: seller?.last_contact_date || '',
     assigned_to: seller?.assigned_to ? String(seller.assigned_to) : '',
+    // Existing clients (migration 072): which client this target is for, and the day it went to them.
+    client_lead_id: seller?.client_lead_id ? String(seller.client_lead_id) : '',
+    sent_to_client_at: seller?.sent_to_client_at || '',
     notes: seller?.notes || ''
   })
   const [saving, setSaving] = useState(false)
+  const [clientOptions, setClientOptions] = useState([])
+
+  useEffect(() => {
+    let cancelled = false
+    getClientOptions()
+      .then(rows => { if (!cancelled) setClientOptions(rows) })
+      .catch(e => console.error('Client list failed:', e))
+    return () => { cancelled = true }
+  }, [])
 
   function update(field, value) {
     setForm(prev => ({ ...prev, [field]: value }))
@@ -591,10 +603,11 @@ function SellerForm({ seller, people, onClose, onSave }) {
       const payload = { ...form }
       // Normalize empties: dates must be null (not '') for a DATE column, and
       // assigned_to must be an integer or null for the FK.
-      for (const k of ['meeting_date', 'next_follow_up_date', 'last_contact_date']) {
+      for (const k of ['meeting_date', 'next_follow_up_date', 'last_contact_date', 'sent_to_client_at']) {
         if (!payload[k]) payload[k] = null
       }
       payload.assigned_to = payload.assigned_to ? parseInt(payload.assigned_to, 10) : null
+      payload.client_lead_id = payload.client_lead_id ? parseInt(payload.client_lead_id, 10) : null
       await onSave(payload)
     } finally {
       setSaving(false)
@@ -684,6 +697,22 @@ function SellerForm({ seller, people, onClose, onSave }) {
           <div className="form-group">
             <label>Next Follow-up</label>
             <input type="date" value={form.next_follow_up_date} onChange={e => update('next_follow_up_date', e.target.value)} />
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label title="The client this target is being found for. It then shows on the Clients page.">For client</label>
+              <select value={form.client_lead_id} onChange={e => update('client_lead_id', e.target.value)}>
+                <option value="">None (our own)</option>
+                {clientOptions.map(c => (
+                  <option key={c.id} value={String(c.id)}>{c.firm_name ? `${c.firm_name} (${c.name})` : c.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="form-group">
+              <label title="The day this deal was sent to the client. Counts toward the 3 deals a month.">Sent to client</label>
+              <input type="date" value={form.sent_to_client_at} onChange={e => update('sent_to_client_at', e.target.value)} />
+            </div>
           </div>
 
           <div className="form-group">
