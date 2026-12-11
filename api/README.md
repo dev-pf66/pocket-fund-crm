@@ -47,6 +47,11 @@ The key is stored in the `CRM_API_KEY` Vercel environment variable.
 | `POST` | [`/api/leads?resource=tags&action=assign`](#post-apileadsresourcetagsactionassign) | API key | Bulk-apply a tag to leads |
 | `PATCH` | [`/api/leads?resource=tags&id=`](#patch-apileadsresourcetagsid123) | API key | Rename a tag |
 | `DELETE` | [`/api/leads?resource=tags&lead_id=&tag_id=`](#delete-apileadsresourcetagslead_id123tag_id11) | API key | Unassign a tag from one lead |
+| `GET`/`POST`/`PATCH` | [`/api/leads?resource=partners`](#partners) | API key | Partners board (no delete) |
+| `GET` | [`/api/leads?resource=sales&view=dashboard`](#sales-funnel) | API key | The Sales page: meetings held (new people), follow-ups, proposals, clients, per person |
+| `GET` | [`/api/leads?resource=sales&view=first_meetings`](#sales-funnel) | API key | One row per lead: its first held meeting or call (what the tracker's Plan card counts) |
+| `GET` | [`/api/leads?resource=sales&view=proposals`](#sales-funnel) | API key | The proposals board |
+| `GET` | [`/api/leads?resource=sales&view=briefing&person_id=`](#sales-funnel) | API key | One person's briefing |
 | `POST` | [`/api/mcp`](#remote-mcp-server) | API key (header) or OAuth (Supabase) | Remote MCP server — the HTTP API above, as MCP tools |
 | `POST` | [`/api/events/fire`](#post-apieventsfire) | Supabase JWT | Fire an internal app event (Task Tracker integration) |
 | `GET`/`POST` | [`/api/weekly-digest`](#cron-jobs-internal) | Cron secret | Monday heartbeat + CallHippo watchdog (Mon 03:30 UTC) |
@@ -899,10 +904,38 @@ board's keys (`"M&A Advisor"` → `m_a_advisor`) and de-duplicated.
 |---|---|---|
 | `GET` | `/api/leads?resource=partners` | Every partner, paged (never truncated at 1000). Filters: `stage`, `category`, `search` (name/company/handle/email/industry) |
 | `GET` | `/api/leads?resource=partners&id=12` | One partner (404 if missing) |
-| `POST` | `/api/leads?resource=partners` | `name` required; optional `categories[]`, `stage`, `company_name`, `industry`, `url`, `linkedin_url`, `email`, `handle`, `audience_size`, `notes`, `next_follow_up_date`, `last_contact_date`, `created_by` |
+| `POST` | `/api/leads?resource=partners` | `name` required; optional `categories[]`, `stage`, `company_name`, `industry`, `url`, `linkedin_url`, `email`, `handle`, `audience_size`, `notes`, `next_follow_up_date`, `last_contact_date`, `created_by`, `assigned_to` (owner; defaults to `created_by`, Dev 2026-12-10), `working_with[]` (how else we work with them: referrals, co-marketing, webinars…; migration 069) |
 | `PATCH` | `/api/leads?resource=partners&id=12` | Same fields except `created_by` (history) |
 
 **No DELETE**, deliberately — move a dead partner to `passed`.
+
+---
+
+## Sales funnel
+
+Read-only HTTP view of the sales funnel (migration 067, Dev 2026-12-09), dispatched from `api/leads.js`
+at `?resource=sales` (logic in `api/_sales.js`) for the 12-function reason. **GET only**: proposals and
+meetings are logged in the app or through the MCP tools, which stamp the person; an API-key caller has
+no person. Auth: `x-api-key`.
+
+| View | Query | Returns |
+|---|---|---|
+| `dashboard` (default) | `&start=&end=` (YYYY-MM-DD; default this month) | `{ period, team, rows[], proposals[], meetingSources, partners }`. `team` and each row carry `meetingsHeld`, `followUpMeetings`, `proposalsSent`, `clientsSigned`, `meetingToProposalPct`, `proposalToClientPct`; rows add `openProposals`, `proposalsOverdue`, `repliesWaiting`, `bookedNoOutcome`, `partnersAdded` |
+| `first_meetings` | `&start=&end=` optional | One row per lead, oldest first: `{ lead_id, activity_date, activity_type, logged_by, lead_name, firm_name, stage }`. Carries `total` |
+| `proposals` | `&status=open` optional | The proposals board, with `lead` and `owner` joined |
+| `briefing` | `&person_id=` required | What Claude walks that person through at session start |
+
+**Meetings held** (Dev, 2026-12-11: *"first calls are fine. meeting booked is with a first time person -
+could be partner, buyer, seller. after that its follow up meetings."*):
+- **Meetings held** counts a lead once, on its **first** held `meeting` or `call` activity ever, credited to
+  whoever logged that row. A `no_show` or `rescheduled` meeting is not held.
+- **Follow-up meetings** counts every later held meeting or call in the period. These are rows, not leads.
+- `first_meetings` serves the same rows, from the same function (`firstMeetingByLead` in
+  `src/lib/salesFunnel.js`), so a caller counting per week gets the Sales page's definition. The task
+  tracker's "Leads met this week" card reads it with
+  `crm:/leads?resource=sales&view=first_meetings | count distinct lead_id per ISO week`.
+- The scoreboard and the Monday digest still count `meeting` rows only (`isMeetingHeld`); they answer a
+  different question.
 
 ---
 
@@ -1111,13 +1144,20 @@ free-form text, so any string is technically accepted.
 Same as Lead Type: defaults below, fully configurable via
 `crm_field_options`.
 
-| Value (default) |
+| Value accepted by `POST /api/leads` (Nov 2026) |
 |---|
+| `Dev's LinkedIn` |
+| `Aum's LinkedIn` |
+| `Siddhant's LinkedIn` |
 | `LinkedIn` |
 | `Referral` |
+| `Conference` |
 | `Cold Email` |
-| `Event` |
 | `Website` |
+| `Other` |
+
+`POST` rejects any other value (400). Imports and the app write others too (`Bulk Import`, `Call List`,
+`SearchSphere`, `Axial`…), so expect them on read.
 
 ### Outreach Stage
 

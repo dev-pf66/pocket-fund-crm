@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  isProposalOverdue, funnelCounts, buildBriefing, goalProgress, monthBounds,
+  isProposalOverdue, funnelCounts, firstMeetingByLead, buildBriefing, goalProgress, monthBounds,
   DEFAULT_PROPOSAL_TERMS, PROPOSAL_FOLLOW_UP_DAYS,
 } from '../src/lib/salesFunnel.js'
 import { isMeetingHeld } from '../src/lib/meetingCounts.js'
@@ -188,5 +188,30 @@ describe('meetings held = first time with a person; the rest are follow-ups', ()
       { id: 2, lead_id: 8, activity_type: 'email', activity_date: '2026-12-02' },
     ], ...range })
     expect(f).toMatchObject({ meetingsHeld: 0, followUpMeetings: 0 })
+  })
+})
+
+describe('firstMeetingByLead: the rows the tracker card counts', () => {
+  it('one row per lead, its earliest held meeting or call; notes, emails and no-shows never', () => {
+    const m = firstMeetingByLead([
+      { id: 5, lead_id: 1, activity_type: 'meeting', activity_date: '2026-12-09' },
+      { id: 2, lead_id: 1, activity_type: 'call', activity_date: '2026-11-02' },
+      { id: 3, lead_id: 2, activity_type: 'meeting', activity_date: '2026-10-01', meeting_outcome: 'no_show' },
+      { id: 4, lead_id: 2, activity_type: 'meeting', activity_date: '2026-12-08' },
+      { id: 6, lead_id: 3, activity_type: 'note', activity_date: '2026-12-01' },
+      { id: 7, lead_id: 4, activity_type: 'email', activity_date: '2026-12-01' },
+    ])
+    expect([...m.keys()].sort()).toEqual([1, 2])
+    expect(m.get(1).id).toBe(2)
+    expect(m.get(2).id).toBe(4)
+  })
+  it('agrees with funnelCounts: the Sales page and the tracker read one definition', () => {
+    const activities = [
+      { id: 1, lead_id: 1, activity_type: 'meeting', activity_date: '2026-12-02', logged_by: 24 },
+      { id: 2, lead_id: 1, activity_type: 'call', activity_date: '2026-12-09', logged_by: 24 },
+      { id: 3, lead_id: 2, activity_type: 'call', activity_date: '2026-12-03', logged_by: 2 },
+    ]
+    const firstsInDec = [...firstMeetingByLead(activities).values()].filter(a => a.activity_date >= '2026-12-01')
+    expect(funnelCounts({ activities, start: '2026-12-01', end: '2026-12-31' }).meetingsHeld).toBe(firstsInDec.length)
   })
 })
