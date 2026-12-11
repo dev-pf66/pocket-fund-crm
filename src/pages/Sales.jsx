@@ -52,7 +52,8 @@ function Sales() {
         <div className="card">
           <h2>Team funnel</h2>
           <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-            <Stat title="Meetings held" value={team.meetingsHeld} target={targets?.meetings} />
+            <Stat title="Meetings held (new people)" value={team.meetingsHeld} target={targets?.meetings} />
+            <Stat title="Follow-up meetings" value={team.followUpMeetings} />
             <Stat title="Proposals sent" value={team.proposalsSent} target={targets?.proposals} />
             <Stat title="Clients signed" value={team.clientsSigned} target={targets?.clients} />
             <Stat title="Meeting → proposal" value={pct(team.meetingToProposalPct)} />
@@ -66,7 +67,8 @@ function Sales() {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--fs-base)' }}>
               <thead><tr style={{ background: 'var(--surface-subtle)' }}>
                 <th style={th()}>Person</th>
-                <th style={th(true)}>Meetings</th>
+                <th style={th(true)} title="First meeting or call with a new person: buyer, seller or partner">New meetings</th>
+                <th style={th(true)} title="Every later meeting or call with someone already met">Follow-ups</th>
                 <th style={th(true)}>Proposals</th>
                 <th style={th(true)}>Signed</th>
                 <th style={th(true)}>Open proposals</th>
@@ -76,11 +78,12 @@ function Sales() {
                 <th style={th(true)}>Partners added</th>
               </tr></thead>
               <tbody>
-                {rows.length === 0 && <tr><td style={td()} colSpan={9}>Nothing logged in this period.</td></tr>}
+                {rows.length === 0 && <tr><td style={td()} colSpan={10}>Nothing logged in this period.</td></tr>}
                 {rows.map(r => (
                   <tr key={r.person.id} style={{ borderTop: '1px solid var(--gray-100)' }}>
                     <td style={td(false, { fontWeight: 500 })}>{r.person.name}</td>
                     <td style={td(true)}>{r.meetingsHeld}</td>
+                    <td style={td(true)}>{r.followUpMeetings}</td>
                     <td style={td(true)}>{r.proposalsSent}</td>
                     <td style={td(true)}>{r.clientsSigned}</td>
                     <td style={td(true)}>{r.openProposals}</td>

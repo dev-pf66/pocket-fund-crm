@@ -26,7 +26,7 @@ export const BRIEFING_INSTRUCTIONS =
 
 export function registerSalesTools(tool) {
   tool('get_briefing', {
-    description: 'The session person\'s briefing: profile check, goals with progress, this month\'s funnel (meetings held → proposals → clients), open proposals (overdue first), booked meetings with no outcome, replies waiting, leads they added this week, partners not touched, and up to 7 suggested tasks. start_session already returns it; call this to refresh.',
+    description: 'The session person\'s briefing: profile check, goals with progress, this month\'s funnel (meetings held = first meeting or call with a new person, later ones are follow-ups → proposals → clients), open proposals (overdue first), booked meetings with no outcome, replies waiting, leads they added this week, partners not touched, and up to 7 suggested tasks. start_session already returns it; call this to refresh.',
     inputSchema: {},
   }, async (_args, person) => json(await app.getBriefing(person.id)))
 
@@ -119,7 +119,7 @@ export function registerSalesTools(tool) {
   }, async (fields, person) => json(await app.saveProfile(person.id, fields, person.id)))
 
   tool('get_sales_dashboard', {
-    description: 'The Sales page, team-wide: this month\'s funnel per person (meetings held → proposals → clients, conversion), proposals overdue, replies and booked meetings sitting, the proposals board, where meetings came from, and partners.',
+    description: 'The Sales page, team-wide: this month\'s funnel per person (meetings held = first meeting or call with a new person, later ones are follow-ups → proposals → clients, conversion), proposals overdue, replies and booked meetings sitting, the proposals board, where meetings came from, and partners.',
     inputSchema: {
       start: z.string().optional().describe('YYYY-MM-DD; default first of this month'),
       end: z.string().optional().describe('YYYY-MM-DD; default end of this month'),

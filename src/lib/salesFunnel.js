@@ -11,7 +11,7 @@
  * Nothing here reads the database. Loaders live in src/lib/api/sales.js.
  */
 
-import { canonicalStage, isMeetingHeld } from './meetingCounts.js'
+import { canonicalStage, isMeetingHeld, isConversationHeld } from './meetingCounts.js'
 
 export const PROPOSAL_FOLLOW_UP_DAYS = 7
 export const PROFILE_STALE_DAYS = 14
@@ -83,16 +83,42 @@ export const isHeldMeeting = isMeetingHeld
  * Counts are DISTINCT LEADS, so a meeting logged twice or a proposal re-sent
  * does not inflate the funnel.
  *
- *   activities:  crm_lead_activities rows (activity_type, activity_date, logged_by, lead_id, meeting_outcome)
- *   proposals:   crm_proposals rows (lead_id, owner_id, sent_at)
- *   stageEvents: crm_lead_stage_events rows (lead_id, to_stage, changed_at, changed_by)
- *   personId:    null = everyone
+ * Meetings held = people met for the FIRST time in the period: a lead counts
+ * once, on its first held meeting or call ever, credited to whoever logged
+ * that row. Every later held meeting or call is a follow-up
+ * (followUpMeetings, a count of rows). Dev, 2026-12-11: "meeting booked is
+ * with a first time person - could be partner, buyer, seller. after that its
+ * follow up meetings." See isConversationHeld.
+ *
+ *   activities:      crm_lead_activities rows (activity_type, activity_date, logged_by, lead_id, meeting_outcome)
+ *   priorActivities: meeting/call rows dated BEFORE the period, so a lead met
+ *                    last month is a follow-up this month, not a new meeting
+ *   proposals:       crm_proposals rows (lead_id, owner_id, sent_at)
+ *   stageEvents:     crm_lead_stage_events rows (lead_id, to_stage, changed_at, changed_by)
+ *   personId:        null = everyone
  */
-export function funnelCounts({ activities = [], proposals = [], stageEvents = [], start, end, personId = null }) {
+export function funnelCounts({ activities = [], priorActivities = [], proposals = [], stageEvents = [], start, end, personId = null }) {
   const mine = (id) => personId == null || id === personId
-  const meetings = new Set(activities
-    .filter(a => isHeldMeeting(a) && mine(a.logged_by) && inRange(a.activity_date || a.created_at, start, end))
+  const day = (a) => String(a.activity_date || a.created_at || '').slice(0, 10)
+
+  // Each lead's first held meeting or call, across everything we were given.
+  const firstByLead = new Map()
+  const seen = new Set()
+  for (const a of [...priorActivities, ...activities]) {
+    if (!isConversationHeld(a) || !day(a)) continue
+    if (a.id != null) { if (seen.has(a.id)) continue; seen.add(a.id) }
+    const cur = firstByLead.get(a.lead_id)
+    if (!cur || day(a) < day(cur) || (day(a) === day(cur) && (a.id ?? Infinity) < (cur.id ?? Infinity))) {
+      firstByLead.set(a.lead_id, a)
+    }
+  }
+  const meetings = new Set([...firstByLead.values()]
+    .filter(a => mine(a.logged_by) && inRange(day(a), start, end))
     .map(a => a.lead_id))
+  const followUpMeetings = activities
+    .filter(a => isConversationHeld(a) && mine(a.logged_by) && inRange(day(a), start, end) &&
+      firstByLead.get(a.lead_id) !== a)
+    .length
   const sent = new Set([
     ...proposals.filter(p => mine(p.owner_id) && inRange(p.sent_at, start, end)).map(p => p.lead_id),
     ...activities.filter(a => a.activity_type === 'proposal_sent' && mine(a.logged_by) && inRange(a.activity_date || a.created_at, start, end)).map(a => a.lead_id),
@@ -103,6 +129,7 @@ export function funnelCounts({ activities = [], proposals = [], stageEvents = []
   const rate = (a, b) => (b ? Math.round((a / b) * 100) : null)
   return {
     meetingsHeld: meetings.size,
+    followUpMeetings,
     proposalsSent: sent.size,
     clientsSigned: signed.size,
     meetingToProposalPct: rate(sent.size, meetings.size),
