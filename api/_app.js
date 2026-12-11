@@ -55,7 +55,7 @@ export { getNotificationFeed } from '../src/lib/api/notifications.js'
 export { getScoreboard, currentWeekBounds } from '../src/lib/api/scoreboard.js'
 export {
   getProposals, createProposal, touchProposal, closeProposal, updateProposal, logMeeting,
-  getProfile, getProfiles, saveProfile, getBriefing, getSalesDashboard,
+  getProfile, getProfiles, saveProfile, getBriefing, getSalesDashboard, getFirstMeetings,
 } from '../src/lib/api/sales.js'
 
 // Stage history isn't exposed by any app module (the lead page reads it

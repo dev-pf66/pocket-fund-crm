@@ -78,6 +78,31 @@ export function isProposalOverdue(p, now = new Date()) {
 /** A held meeting (meetingCounts.js owns the definition, no-shows excluded). */
 export const isHeldMeeting = isMeetingHeld
 
+const activityDay = (a) => String(a?.activity_date || a?.created_at || '').slice(0, 10)
+
+/**
+ * Each lead's FIRST held meeting or call, as a Map lead_id -> that activity row.
+ * The one definition of "first meeting" (Dev, 2026-12-11): funnelCounts counts
+ * these for the Sales page, and GET /api/leads?resource=sales&view=first_meetings
+ * serves them as rows so the tracker's "Leads met this week" card counts the
+ * same thing. Earliest day wins; a tie goes to the lower id. Rows repeated
+ * (same id) are read once.
+ */
+export function firstMeetingByLead(activities = []) {
+  const firstByLead = new Map()
+  const seen = new Set()
+  for (const a of activities) {
+    if (!isConversationHeld(a) || !activityDay(a)) continue
+    if (a.id != null) { if (seen.has(a.id)) continue; seen.add(a.id) }
+    const cur = firstByLead.get(a.lead_id)
+    if (!cur || activityDay(a) < activityDay(cur) ||
+        (activityDay(a) === activityDay(cur) && (a.id ?? Infinity) < (cur.id ?? Infinity))) {
+      firstByLead.set(a.lead_id, a)
+    }
+  }
+  return firstByLead
+}
+
 /**
  * Meetings held → proposals sent → clients signed, for one person or all.
  * Counts are DISTINCT LEADS, so a meeting logged twice or a proposal re-sent
@@ -99,19 +124,8 @@ export const isHeldMeeting = isMeetingHeld
  */
 export function funnelCounts({ activities = [], priorActivities = [], proposals = [], stageEvents = [], start, end, personId = null }) {
   const mine = (id) => personId == null || id === personId
-  const day = (a) => String(a.activity_date || a.created_at || '').slice(0, 10)
-
-  // Each lead's first held meeting or call, across everything we were given.
-  const firstByLead = new Map()
-  const seen = new Set()
-  for (const a of [...priorActivities, ...activities]) {
-    if (!isConversationHeld(a) || !day(a)) continue
-    if (a.id != null) { if (seen.has(a.id)) continue; seen.add(a.id) }
-    const cur = firstByLead.get(a.lead_id)
-    if (!cur || day(a) < day(cur) || (day(a) === day(cur) && (a.id ?? Infinity) < (cur.id ?? Infinity))) {
-      firstByLead.set(a.lead_id, a)
-    }
-  }
+  const day = activityDay
+  const firstByLead = firstMeetingByLead([...priorActivities, ...activities])
   const meetings = new Set([...firstByLead.values()]
     .filter(a => mine(a.logged_by) && inRange(day(a), start, end))
     .map(a => a.lead_id))

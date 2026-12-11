@@ -11,7 +11,7 @@ import { supabase } from '../supabase.js'
 import { fetchAllRows, cacheClear } from './core.js'
 import { logActivity, moveLead, advanceLeadStage } from './leads.js'
 import {
-  buildBriefing, funnelCounts, isProposalOverdue, monthBounds, daysSince,
+  buildBriefing, funnelCounts, firstMeetingByLead, isProposalOverdue, monthBounds, daysSince,
   DEFAULT_PROPOSAL_TERMS, PROPOSAL_REASONS, MEETING_OUTCOMES, LEAD_SOURCES,
   BOOKED_STALE_DAYS, REPLY_STALE_DAYS, PARTNER_TOUCH_DAYS,
 } from '../salesFunnel.js'
@@ -218,6 +218,39 @@ async function loadMonth({ start, end }) {
       .select('id, name, company_name, stage, created_by, created_at, updated_at, last_contact_date').order('id')),
   ])
   return { activities, priorActivities, stageEvents, proposals, partners }
+}
+
+/**
+ * Every lead's first held meeting or call, one row per lead, oldest first:
+ * { lead_id, activity_date, activity_type, logged_by, lead_name, firm_name, stage }.
+ * The rows behind "meetings held" (Dev, 2026-12-11), served so a caller that
+ * counts per week (the tracker's Plan card) uses the same definition as the
+ * Sales page. Optional start/end (YYYY-MM-DD) filter on activity_date.
+ */
+export async function getFirstMeetings({ start = null, end = null } = {}) {
+  const rows = await fetchAllRows(() => supabase.from('crm_lead_activities')
+    .select('id, lead_id, activity_type, activity_date, created_at, logged_by, meeting_outcome')
+    .in('activity_type', FIRST_MEETING_ACTIVITY_TYPES)
+    .order('id'))
+  const firsts = [...firstMeetingByLead(rows).values()]
+  const day = (a) => String(a.activity_date || a.created_at || '').slice(0, 10)
+  const kept = firsts.filter(a => (!start || day(a) >= start) && (!end || day(a) <= end))
+  const ids = kept.map(a => a.lead_id)
+  const leads = ids.length
+    ? await fetchAllRows(() => supabase.from('crm_leads').select('id, name, firm_name, stage').in('id', ids).order('id'))
+    : []
+  const byId = new Map(leads.map(l => [l.id, l]))
+  return kept
+    .map(a => ({
+      lead_id: a.lead_id,
+      activity_date: day(a),
+      activity_type: a.activity_type,
+      logged_by: a.logged_by ?? null,
+      lead_name: byId.get(a.lead_id)?.name ?? null,
+      firm_name: byId.get(a.lead_id)?.firm_name ?? null,
+      stage: byId.get(a.lead_id)?.stage ?? null,
+    }))
+    .sort((x, y) => x.activity_date.localeCompare(y.activity_date) || x.lead_id - y.lead_id)
 }
 
 async function loadEngagedLeads(personId = null) {
