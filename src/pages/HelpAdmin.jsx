@@ -14,7 +14,9 @@ const CATEGORIES = [
   { value: 'analytics', label: '📊 Analytics' },
   { value: 'sellers', label: '🏪 Indian Sellers' },
   // Sales SOPs (Dev, 2026-12-10): shown on /sops, not only here.
-  { value: 'sops', label: '📘 Sales SOPs' }
+  { value: 'sops', label: '📘 Sales SOPs' },
+  // Seller SOPs (Dev, 2026-12-12): the Sellers tab on /sops.
+  { value: 'sops_sellers', label: '📗 Seller SOPs' }
 ]
 
 const EMPTY_ARTICLE = {
