@@ -13,7 +13,8 @@ const CATEGORIES = {
   team: { label: 'Team Features', icon: '👥', color: '#f59e0b' },
   analytics: { label: 'Analytics', icon: '📊', color: '#06b6d4' },
   sellers: { label: 'Indian Sellers', icon: '🏪', color: '#f97316' },
-  sops: { label: 'Sales SOPs', icon: '📘', color: '#0ea5e9' }
+  sops: { label: 'Sales SOPs', icon: '📘', color: '#0ea5e9' },
+  sops_sellers: { label: 'Seller SOPs', icon: '📗', color: '#16a34a' }
 }
 
 function Help() {
