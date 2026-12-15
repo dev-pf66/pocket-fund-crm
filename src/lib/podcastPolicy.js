@@ -102,3 +102,36 @@ export function podcastPlanNumbers(guests, today) {
     targets: PODCAST_PLAN_TARGETS[month] || {},
   }
 }
+
+const DONE_STAGES = ['recorded', 'stay_in_touch']
+
+/**
+ * The manager's weekly read (/podcast skill, via GET ?resource=podcast&view=summary).
+ * One definition, shared with the board: the plan numbers plus the lists of
+ * guests that need someone to act. Each list item is the guest row itself.
+ */
+export function podcastSummary(guests, today) {
+  const list = guests || []
+  const live = list.filter(g => g.stage !== 'passed')
+  const byStage = {}
+  for (const g of list) byStage[g.stage] = (byStage[g.stage] || 0) + 1
+  const due = live
+    .filter(g => day(g.next_follow_up_date) && day(g.next_follow_up_date) <= today)
+    .sort((a, b) => day(a.next_follow_up_date).localeCompare(day(b.next_follow_up_date)))
+  return {
+    today,
+    total: list.length,
+    byStage,
+    plan: podcastPlanNumbers(list, today),
+    due,
+    // Recorded, no link or publish date: the oldest recording first.
+    unpublished: list.filter(isUnpublished)
+      .sort((a, b) => String(day(a.recording_date) || '').localeCompare(String(day(b.recording_date) || ''))),
+    // Booked with no date, or a date already gone with the card still at Booked.
+    bookingProblems: list.filter(g => g.stage === 'booked' && (!g.recording_date || day(g.recording_date) < today)),
+    // Live guests short of Done with no next follow-up date: nobody will chase them.
+    noFollowUp: live.filter(g => !DONE_STAGES.includes(g.stage) && !g.next_follow_up_date),
+    // Recordings in the next 14 days: prep is due.
+    upcoming: list.filter(g => g.stage === 'booked' && day(g.recording_date) >= today && day(g.recording_date) <= addDaysIso(today, 14)),
+  }
+}

@@ -926,6 +926,7 @@ GET   /api/leads?resource=podcast                    # every guest
 GET   /api/leads?resource=podcast&id=12
 GET   /api/leads?resource=podcast&stage=recorded
 GET   /api/leads?resource=podcast&search=acme
+GET   /api/leads?resource=podcast&view=summary      # weekly read for the /podcast skill: plan numbers, due, unpublished, booking problems
 POST  /api/leads?resource=podcast   {"name":"…","stage":"reached_out","channel":"linkedin","reached_out_date":"2026-12-15","created_by":2}
 PATCH /api/leads?resource=podcast&id=12   {"stage":"booked","recording_date":"2027-01-10"}
 ```
