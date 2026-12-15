@@ -14,7 +14,7 @@ import { daysUntil, followUpStatus } from '../lib/followUpBadge'
 import { istToday } from '../lib/dateUtils'
 import {
   STANDING_REMINDER_STAGES, stageStamps, needsRecordingDate, checkInUpdates,
-  isUnpublished, podcastPlanNumbers, monthLabel,
+  isUnpublished, podcastPlanNumbers, monthLabel, podcastCadence,
 } from '../lib/podcastPolicy'
 
 // Podcast guests (Inside Micro PE). Dev, 2026-12-15: everyone we reached out
@@ -92,6 +92,7 @@ function PodcastBoard() {
   }, [guests])
 
   const plan = useMemo(() => podcastPlanNumbers(guests, istToday()), [guests])
+  const cadence = useMemo(() => podcastCadence(guests, istToday()), [guests])
 
   const filteredGuests = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -213,7 +214,7 @@ function PodcastBoard() {
         </button>
       </div>
 
-      <PlanStrip plan={plan} />
+      <PlanStrip plan={plan} cadence={cadence} />
 
       <div className="card" style={{ padding: '12px 16px', marginBottom: '16px', display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
         <div style={{ position: 'relative', flex: '1 1 240px', minWidth: '200px' }}>
@@ -420,8 +421,16 @@ function PodcastBoard() {
 
 // The month's podcast numbers (podcastPolicy.podcastPlanNumbers). A target
 // shows only where the month's plan sets one.
-function PlanStrip({ plan }) {
+function PlanStrip({ plan, cadence }) {
   const tiles = [
+    // One a week (Dev, 2026-12-15): weeks ahead with a recording booked.
+    {
+      label: `One a week: next ${cadence.ahead.length} weeks with a recording`,
+      value: cadence.weeksCovered,
+      target: cadence.ahead.length,
+      hint: cadence.next[0] ? `Next: ${cadence.next[0].name}, ${cadence.next[0].recording_date}` : 'No recording booked',
+    },
+    { label: `Recorded in the last ${cadence.back.length} weeks`, value: cadence.recordedBack, target: cadence.back.length },
     { label: `Booked for ${monthLabel(plan.nextMonth)} (date agreed)`, value: plan.bookedNextMonth, target: plan.targets.bookedNextMonth },
     { label: `Published in ${monthLabel(plan.month)}`, value: plan.published, target: plan.targets.published },
     { label: 'Recorded, not published', value: plan.unpublished, warn: plan.unpublished > 0 },
@@ -437,6 +446,7 @@ function PlanStrip({ plan }) {
               {t.value}
               {t.target != null && <span style={{ fontSize: 'var(--fs-base)', fontWeight: 500, color: 'var(--text-muted)' }}> / {t.target} target</span>}
             </div>
+            {t.hint && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)', marginTop: '2px' }}>{t.hint}</div>}
           </div>
         )
       })}

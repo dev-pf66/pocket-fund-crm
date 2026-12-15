@@ -105,6 +105,63 @@ export function podcastPlanNumbers(guests, today) {
 
 const DONE_STAGES = ['recorded', 'stay_in_touch']
 
+// One episode every week (Dev, 2026-12-15: "are we on track for doing one every
+// week"). "Doing one" = a recording that week; publishing is read alongside it.
+// Weeks run Monday to Sunday.
+export const WEEKLY_EPISODE_TARGET = 1
+export const CADENCE_WEEKS_AHEAD = 4
+export const CADENCE_WEEKS_BACK = 4
+
+/** The Monday of the week holding `isoDate`. */
+export function weekStart(isoDate) {
+  const ms = utc(isoDate)
+  const dow = (new Date(ms).getUTCDay() + 6) % 7 // Monday 0 … Sunday 6
+  return iso(ms - dow * DAY)
+}
+
+const inWeek = (d, start) => !!d && day(d) >= start && day(d) <= addDaysIso(start, 6)
+
+/**
+ * Are we on track for one a week? The next CADENCE_WEEKS_AHEAD weeks (this one
+ * included), each with the guests recording in it; the last CADENCE_WEEKS_BACK
+ * weeks, with what was recorded and published; the gaps; the bench of guests
+ * who said yes but have no date (who could fill a gap); and every booking ahead.
+ */
+export function podcastCadence(guests, today) {
+  const list = guests || []
+  const thisWeek = weekStart(today)
+  const ahead = Array.from({ length: CADENCE_WEEKS_AHEAD }, (_, i) => {
+    const start = addDaysIso(thisWeek, 7 * i)
+    const recordings = list.filter(g => BOOKED_OR_LATER.includes(g.stage) && inWeek(g.recording_date, start))
+    return { start, recordings, onTarget: recordings.length >= WEEKLY_EPISODE_TARGET }
+  })
+  const back = Array.from({ length: CADENCE_WEEKS_BACK }, (_, i) => {
+    const start = addDaysIso(thisWeek, -7 * (i + 1))
+    return {
+      start,
+      recorded: list.filter(g => DONE_STAGES.includes(g.stage) && inWeek(g.recording_date, start)),
+      published: list.filter(g => inWeek(g.published_date, start)),
+    }
+  })
+  const gaps = ahead.filter(w => !w.onTarget).map(w => w.start)
+  return {
+    target: WEEKLY_EPISODE_TARGET,
+    thisWeek,
+    ahead,
+    back,
+    gaps,
+    weeksCovered: ahead.length - gaps.length,
+    onTrack: gaps.length === 0,
+    recordedBack: back.reduce((n, w) => n + w.recorded.length, 0),
+    publishedBack: back.reduce((n, w) => n + w.published.length, 0),
+    // Everyone with a date still to come, soonest first: the next guests.
+    next: list.filter(g => g.stage === 'booked' && day(g.recording_date) && day(g.recording_date) >= today)
+      .sort((a, b) => day(a.recording_date).localeCompare(day(b.recording_date))),
+    // Said yes (Replied), no date yet: the first calls when a week has a gap.
+    bench: list.filter(g => g.stage === 'replied'),
+  }
+}
+
 /**
  * The manager's weekly read (/podcast skill, via GET ?resource=podcast&view=summary).
  * One definition, shared with the board: the plan numbers plus the lists of
@@ -133,5 +190,6 @@ export function podcastSummary(guests, today) {
     noFollowUp: live.filter(g => !DONE_STAGES.includes(g.stage) && !g.next_follow_up_date),
     // Recordings in the next 14 days: prep is due.
     upcoming: list.filter(g => g.stage === 'booked' && day(g.recording_date) >= today && day(g.recording_date) <= addDaysIso(today, 14)),
+    cadence: podcastCadence(list, today),
   }
 }

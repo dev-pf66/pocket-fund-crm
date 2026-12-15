@@ -5,6 +5,7 @@ import { describe, it, expect } from 'vitest'
 import {
   stageStamps, needsRecordingDate, checkInUpdates, isUnpublished,
   podcastPlanNumbers, nextMonthKey, PODCAST_PLAN_TARGETS, podcastSummary,
+  weekStart, podcastCadence,
 } from '../src/lib/podcastPolicy.js'
 import { PODCAST_STAGE_KEYS } from '../src/lib/pipelines.js'
 
@@ -100,5 +101,37 @@ describe('the weekly summary', () => {
     expect(s.total).toBe(7)
     expect(s.byStage.booked).toBe(3)
     expect(s.plan.month).toBe('2026-12')
+  })
+})
+
+describe('one a week (Dev, 2026-12-15)', () => {
+  it('weeks start on Monday', () => {
+    expect(weekStart('2026-12-15')).toBe('2026-12-14') // Tuesday
+    expect(weekStart('2026-12-14')).toBe('2026-12-14') // Monday
+    expect(weekStart('2026-12-20')).toBe('2026-12-14') // Sunday
+  })
+  const rows = [
+    { id: 1, name: 'A', stage: 'booked', recording_date: '2026-12-17' },
+    { id: 2, name: 'B', stage: 'booked', recording_date: '2027-01-06' },
+    { id: 3, name: 'C', stage: 'replied' },
+    { id: 4, name: 'D', stage: 'recorded', recording_date: '2026-12-09', published_date: '2026-12-12' },
+    { id: 5, name: 'E', stage: 'booked', recording_date: '2027-03-26' },
+    { id: 6, name: 'F', stage: 'reached_out', recording_date: '2026-12-23' },
+  ]
+  const c = podcastCadence(rows, '2026-12-15')
+  it('finds the gaps in the next four weeks, counting Booked or later only', () => {
+    expect(c.ahead.map(w => w.start)).toEqual(['2026-12-14', '2026-12-21', '2026-12-28', '2027-01-04'])
+    expect(c.gaps).toEqual(['2026-12-21', '2026-12-28'])
+    expect(c.weeksCovered).toBe(2)
+    expect(c.onTrack).toBe(false)
+  })
+  it('reads the last four weeks and lists the next guests and the bench', () => {
+    expect(c.recordedBack).toBe(1)
+    expect(c.publishedBack).toBe(1)
+    expect(c.next.map(g => g.id)).toEqual([1, 2, 5])
+    expect(c.bench.map(g => g.id)).toEqual([3])
+  })
+  it('rides on the weekly summary', () => {
+    expect(podcastSummary(rows, '2026-12-15').cadence.gaps).toEqual(c.gaps)
   })
 })
