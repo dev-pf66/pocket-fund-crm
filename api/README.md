@@ -48,6 +48,7 @@ The key is stored in the `CRM_API_KEY` Vercel environment variable.
 | `PATCH` | [`/api/leads?resource=tags&id=`](#patch-apileadsresourcetagsid123) | API key | Rename a tag |
 | `DELETE` | [`/api/leads?resource=tags&lead_id=&tag_id=`](#delete-apileadsresourcetagslead_id123tag_id11) | API key | Unassign a tag from one lead |
 | `GET`/`POST`/`PATCH` | [`/api/leads?resource=partners`](#partners) | API key | Partners board (no delete) |
+| `GET`/`POST`/`PATCH` | [`/api/leads?resource=podcast`](#podcast-guests) | API key | Podcast guest board (no delete) |
 | `GET` | [`/api/leads?resource=sales&view=dashboard`](#sales-funnel) | API key | The Sales page: meetings held (new people), follow-ups, proposals, clients, per person |
 | `GET` | [`/api/leads?resource=sales&view=first_meetings`](#sales-funnel) | API key | One row per lead: its first held meeting or call (what the tracker's Plan card counts) |
 | `GET` | [`/api/leads?resource=sales&view=proposals`](#sales-funnel) | API key | The proposals board |
@@ -910,6 +911,24 @@ board's keys (`"M&A Advisor"` → `m_a_advisor`) and de-duplicated.
 **No DELETE**, deliberately — move a dead partner to `passed`.
 
 ---
+
+## Podcast guests
+
+`crm_podcast_pipeline` (migration 074, Dev 2026-12-15) — Inside Micro PE guests, the `/podcast` board.
+Stages: `reached_out` → `replied` → `booked` → `recorded` (shown as "Done") → `stay_in_touch` (guests who
+are potential clients), plus `passed`. `channel` is `email` | `linkedin` | `intro` | `other` | null.
+`lead_id` links a guest who is also a CRM lead. Dispatched from `api/leads.js` at `?resource=podcast`
+(logic in `api/_podcast.js`), same 12-function reason as tags. Auth: `x-api-key`. **No DELETE** — a guest
+who says no moves to `passed`.
+
+```
+GET   /api/leads?resource=podcast                    # every guest
+GET   /api/leads?resource=podcast&id=12
+GET   /api/leads?resource=podcast&stage=recorded
+GET   /api/leads?resource=podcast&search=acme
+POST  /api/leads?resource=podcast   {"name":"…","stage":"reached_out","channel":"linkedin","reached_out_date":"2026-12-15","created_by":2}
+PATCH /api/leads?resource=podcast&id=12   {"stage":"booked","recording_date":"2027-01-10"}
+```
 
 ## Sales funnel
 

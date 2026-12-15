@@ -80,6 +80,8 @@ export function buildNavGroups({ isAdmin = false, notifications = {} } = {}) {
         { to: '/pe-os', label: 'PE OS', icon: 'Presentation' },
         { to: '/sellers', label: 'Indian Sellers', icon: 'Store' },
         { to: '/italy', label: 'Italy Pipeline', icon: 'Globe' },
+        // Dev, 2026-12-15: podcast guests, reached out → replied → booked → done → stay in touch.
+        { to: '/podcast', label: 'Podcast', icon: 'Mic' },
         { to: '/investors', label: 'Investors', icon: 'Briefcase' },
         { to: '/partners', label: 'Partners', icon: 'Handshake' },
         // Dev, 2026-12-09: parked, passed and archived leads in one place, admins only.

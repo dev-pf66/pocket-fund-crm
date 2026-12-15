@@ -39,3 +39,25 @@ export const DEMO_STAGES = [
   { key: 'signed_up',  label: 'Signed Up',  color: '#22c55e' },
   { key: 'passed',     label: 'Passed',     color: '#9ca3af' }
 ]
+
+// Podcast pipeline (crm_podcast_pipeline) — Inside Micro PE guests. Dev, 2026-12-15:
+// reached out → replied → booked → done → potential clients to stay in touch with.
+// Mirrored by the CHECK in migration 074; `passed` holds a no so a guest never vanishes.
+export const PODCAST_STAGES = [
+  { key: 'reached_out',   label: 'Reached out',   color: '#a78bfa' },
+  { key: 'replied',       label: 'Replied',       color: '#60a5fa' },
+  { key: 'booked',        label: 'Booked',        color: '#06b6d4' },
+  { key: 'recorded',      label: 'Done',          color: '#22c55e' },
+  { key: 'stay_in_touch', label: 'Stay in touch', color: '#fbbf24' },
+  { key: 'passed',        label: 'Passed',        color: '#9ca3af' },
+]
+export const PODCAST_STAGE_KEYS = PODCAST_STAGES.map(s => s.key)
+
+// How the invite went — mirrored by the CHECK in migration 074.
+export const PODCAST_CHANNELS = [
+  { key: 'email',    label: 'Email' },
+  { key: 'linkedin', label: 'LinkedIn' },
+  { key: 'intro',    label: 'Intro' },
+  { key: 'other',    label: 'Other' },
+]
+export const PODCAST_CHANNEL_KEYS = PODCAST_CHANNELS.map(c => c.key)
