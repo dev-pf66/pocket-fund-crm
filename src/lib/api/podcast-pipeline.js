@@ -11,17 +11,19 @@
  */
 
 import { supabase } from '../supabase.js'
+import { fetchAllRows } from './core.js'
+import { stageStamps } from '../podcastPolicy.js'
+import { istToday } from '../dateUtils.js'
 
 const READ_ONLY = ['id', 'created_at', 'updated_at', 'created_by']
 
 export async function getPodcastPipeline() {
-  const { data, error } = await supabase
+  // Paged: the board's plan numbers count these rows (fetchAllRows, see core.js).
+  return fetchAllRows(() => supabase
     .from('crm_podcast_pipeline')
     .select('*')
     .order('updated_at', { ascending: false })
-    .order('id')
-  if (error) throw error
-  return data || []
+    .order('id'))
 }
 
 export async function createPodcastGuest(guestData, currentPersonId) {
@@ -52,10 +54,14 @@ export async function updatePodcastGuest(id, updates) {
   return data
 }
 
-export async function movePodcastGuest(id, stage) {
+// Pass the guest as it is now and the move fills in what the stage needs
+// (podcastPolicy.stageStamps): reached-out date, last contact on a reply, the
+// recording date on Done, the standing 30-day check-in, no reminder on Passed.
+export async function movePodcastGuest(id, stage, current = null) {
+  const updates = { stage, ...(current ? stageStamps(current, stage, istToday()) : {}) }
   const { data, error } = await supabase
     .from('crm_podcast_pipeline')
-    .update({ stage })
+    .update(updates)
     .eq('id', id)
     .select()
     .single()
