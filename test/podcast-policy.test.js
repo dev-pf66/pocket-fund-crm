@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   stageStamps, needsRecordingDate, checkInUpdates, isUnpublished,
-  podcastPlanNumbers, nextMonthKey, PODCAST_PLAN_TARGETS,
+  podcastPlanNumbers, nextMonthKey, PODCAST_PLAN_TARGETS, podcastSummary,
 } from '../src/lib/podcastPolicy.js'
 import { PODCAST_STAGE_KEYS } from '../src/lib/pipelines.js'
 
@@ -75,5 +75,30 @@ describe('plan numbers', () => {
   })
   it('a month with no plan line shows no target, never an invented one', () => {
     expect(podcastPlanNumbers([], '2027-05-01').targets).toEqual({})
+  })
+})
+
+describe('the weekly summary', () => {
+  const rows = [
+    { id: 1, stage: 'reached_out', next_follow_up_date: '2026-12-10' },
+    { id: 2, stage: 'reached_out' },
+    { id: 3, stage: 'booked' },
+    { id: 4, stage: 'booked', recording_date: '2026-12-01' },
+    { id: 5, stage: 'booked', recording_date: '2026-12-20' },
+    { id: 6, stage: 'recorded', recording_date: '2026-10-30' },
+    { id: 7, stage: 'passed', next_follow_up_date: '2026-12-01' },
+  ]
+  const s = podcastSummary(rows, today)
+  it('lists what needs a person, and never a passed guest', () => {
+    expect(s.due.map(g => g.id)).toEqual([1])
+    expect(s.noFollowUp.map(g => g.id)).toEqual([2, 3, 4, 5])
+    expect(s.bookingProblems.map(g => g.id)).toEqual([3, 4])
+    expect(s.upcoming.map(g => g.id)).toEqual([5])
+    expect(s.unpublished.map(g => g.id)).toEqual([6])
+  })
+  it('counts every stage and carries the plan numbers', () => {
+    expect(s.total).toBe(7)
+    expect(s.byStage.booked).toBe(3)
+    expect(s.plan.month).toBe('2026-12')
   })
 })

@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { fetchAllRows } from './_db.js'
 import { PODCAST_STAGE_KEYS, PODCAST_CHANNEL_KEYS } from '../src/lib/pipelines.js'
-import { stageStamps } from '../src/lib/podcastPolicy.js'
+import { stageStamps, podcastSummary } from '../src/lib/podcastPolicy.js'
 import { istToday } from '../src/lib/dateUtils.js'
 
 const supabaseUrl = process.env.VITE_SUPABASE_URL
@@ -50,6 +50,7 @@ function pick(body) {
 // GET ?resource=podcast&id=12              -> one guest
 // GET ?resource=podcast&stage=reached_out  -> filter by stage
 // GET ?resource=podcast&search=acme        -> name / company / role / notes contains
+// GET ?resource=podcast&view=summary        -> the weekly read (podcastPolicy.podcastSummary)
 async function handleGet(req, res) {
   try {
     const { id, stage, search } = req.query
@@ -59,6 +60,13 @@ async function handleGet(req, res) {
       if (error) throw error
       if (!data) return res.status(404).json({ success: false, error: 'Guest not found' })
       return res.status(200).json({ success: true, data })
+    }
+
+    // GET ?resource=podcast&view=summary -> the /podcast manager's weekly read:
+    // plan numbers, who is due, unpublished recordings, booking problems.
+    if (req.query.view === 'summary') {
+      const all = await fetchAllRows(() => supabase.from('crm_podcast_pipeline').select('*').order('id'))
+      return res.status(200).json({ success: true, data: podcastSummary(all, istToday()) })
     }
 
     if (stage && !PODCAST_STAGE_KEYS.includes(stage)) {
