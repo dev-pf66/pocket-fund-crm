@@ -63,6 +63,7 @@ const PartnersBoard = lazyWithRetry(() => import('./pages/PartnersBoard'))
 const PEOSBoard = lazyWithRetry(() => import('./pages/PEOSBoard'))
 const SellersBoard = lazyWithRetry(() => import('./pages/SellersBoard'))
 const ItalyBoard = lazyWithRetry(() => import('./pages/ItalyBoard'))
+const PodcastBoard = lazyWithRetry(() => import('./pages/PodcastBoard'))
 const Notifications = lazyWithRetry(() => import('./pages/Notifications'))
 const Sales = lazyWithRetry(() => import('./pages/Sales'))
 const Clients = lazyWithRetry(() => import('./pages/Clients'))
@@ -214,6 +215,7 @@ function AppContent() {
               <Route path="pe-os" element={<PEOSBoard />} />
               <Route path="sellers" element={<SellersBoard />} />
               <Route path="italy" element={<ItalyBoard />} />
+              <Route path="podcast" element={<PodcastBoard />} />
               <Route path="admin" element={<Admin />} />
               <Route path="import" element={<ImportLeads />} />
               {/* Analytics is open to everyone — non-admins see only

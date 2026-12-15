@@ -30,8 +30,8 @@ const appJsx = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8
 const routeExists = (path) => appJsx.includes(`path="${path}"`)
 
 describe('the menu is short', () => {
-  it('gives an analyst 16 items (12 plus Sales, My profile, SOPs and Clients, Dec 2026)', () => {
-    expect(navRoutes(analyst)).toHaveLength(16)
+  it('gives an analyst 17 items (12 plus Sales, My profile, SOPs, Clients and Podcast, Dec 2026)', () => {
+    expect(navRoutes(analyst)).toHaveLength(17)
   })
 
   it('gives the daily group 5 items for an analyst, 5 for an admin (SOPs added Dec 2026)', () => {
@@ -104,12 +104,12 @@ describe('what stays', () => {
     expect(navRoutes(analyst)).toContain('/cold-calls')
   })
 
-  it('keeps all five contact tables — Dev\'s standing July 2026 decision — plus Italy Pipeline (Oct 2026)', () => {
+  it('keeps all five contact tables — Dev\'s standing July 2026 decision — plus Italy Pipeline (Oct 2026) and Podcast (Dec 2026)', () => {
     const pipelines = buildNavGroups(analyst).find(g => g.label === 'Pipelines').items.map(i => i.to)
     expect(pipelines).toEqual(
-      expect.arrayContaining(['/pipeline', '/pe-os', '/sellers', '/investors', '/partners', '/italy'])
+      expect.arrayContaining(['/pipeline', '/pe-os', '/sellers', '/investors', '/partners', '/italy', '/podcast'])
     )
-    expect(pipelines).toHaveLength(7) // analyst, Clients added 2026-12-11; admins also get Old Leads (Dec 2026)
+    expect(pipelines).toHaveLength(8) // analyst, Clients added 2026-12-11, Podcast 2026-12-15; admins also get Old Leads (Dec 2026)
   })
 
   it('shows Sales (Insights) and My profile (Setup) to everyone, each with a real route', () => {

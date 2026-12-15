@@ -3,6 +3,7 @@ import { requireEnv } from './_env.js'
 import { handleTags } from './_tags.js'
 import { handleSales } from './_sales.js'
 import { handlePartners } from './_partners.js'
+import { handlePodcast } from './_podcast.js'
 import { handleMcp } from './_mcp.js'
 import { fetchAllRows } from './_db.js'
 import { authorizeMcp, mcpUnauthorized, handleProtectedResourceMetadata } from './_mcp-auth.js'
@@ -134,6 +135,12 @@ export default async function handler(req, res) {
   // See api/_partners.js.
   if (req.query.resource === 'partners') {
     return handlePartners(req, res)
+  }
+
+  // Podcast guests (crm_podcast_pipeline, Dev 2026-12-15) — same reason.
+  // See api/_podcast.js.
+  if (req.query.resource === 'podcast') {
+    return handlePodcast(req, res)
   }
 
   // The sales funnel (proposals, briefing, Sales dashboard) — same reason.
