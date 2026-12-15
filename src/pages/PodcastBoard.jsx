@@ -11,6 +11,11 @@ import { PODCAST_STAGES, PODCAST_CHANNELS } from '../lib/pipelines'
 import { BoardColumnHeader, BoardColumnEmpty } from '../components/BoardColumn'
 import FollowUpBadge from '../components/FollowUpBadge'
 import { daysUntil, followUpStatus } from '../lib/followUpBadge'
+import { istToday } from '../lib/dateUtils'
+import {
+  STANDING_REMINDER_STAGES, stageStamps, needsRecordingDate, checkInUpdates,
+  isUnpublished, podcastPlanNumbers, monthLabel,
+} from '../lib/podcastPolicy'
 
 // Podcast guests (Inside Micro PE). Dev, 2026-12-15: everyone we reached out
 // to, who replied, who is booked, who is done, and the guests who are
@@ -86,6 +91,8 @@ function PodcastBoard() {
     return counts
   }, [guests])
 
+  const plan = useMemo(() => podcastPlanNumbers(guests, istToday()), [guests])
+
   const filteredGuests = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
     const dueIds = new Set(dueFollowUps.map(g => g.id))
@@ -159,13 +166,31 @@ function PodcastBoard() {
   async function handleMove(guest, newStage) {
     if (!guest || guest.stage === newStage) return
     const prev = guests
-    setGuests(prev.map(g => g.id === guest.id ? { ...g, stage: newStage } : g))
+    const stamps = stageStamps(guest, newStage, istToday())
+    setGuests(prev.map(g => g.id === guest.id ? { ...g, ...stamps, stage: newStage } : g))
     try {
-      await movePodcastGuest(guest.id, newStage)
+      const saved = await movePodcastGuest(guest.id, newStage, guest)
+      setGuests(cur => cur.map(g => g.id === saved.id ? saved : g))
+      // Booked means a date is agreed: ask for it straight away.
+      if (needsRecordingDate(guest, newStage)) {
+        toast.info('Booked: add the recording date')
+        setEditingGuest(saved)
+      }
     } catch (err) {
       console.error('Failed to move guest:', err)
       toast.error('Failed to move')
       setGuests(prev)
+    }
+  }
+
+  async function handleCheckIn(guest) {
+    try {
+      await updatePodcastGuest(guest.id, checkInUpdates(istToday()))
+      toast.success(`Checked in with ${guest.name}, next in 30 days`)
+      loadGuests()
+    } catch (err) {
+      console.error('Check-in failed:', err)
+      toast.error('Failed to save check-in')
     }
   }
 
@@ -187,6 +212,8 @@ function PodcastBoard() {
           <Plus size={16} /> Add Guest
         </button>
       </div>
+
+      <PlanStrip plan={plan} />
 
       <div className="card" style={{ padding: '12px 16px', marginBottom: '16px', display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
         <div style={{ position: 'relative', flex: '1 1 240px', minWidth: '200px' }}>
@@ -246,7 +273,7 @@ function PodcastBoard() {
             <button
               className="btn btn-sm btn-primary"
               disabled={bulkBusy || !bulkStage}
-              onClick={() => handleBulk(g => movePodcastGuest(g.id, bulkStage), 'Moved', () => setBulkStage(''))}
+              onClick={() => handleBulk(g => movePodcastGuest(g.id, bulkStage, g), 'Moved', () => setBulkStage(''))}
             >
               Apply
             </button>
@@ -287,15 +314,21 @@ function PodcastBoard() {
               {dueFollowUps.map(g => {
                 const status = followUpStatus(g.next_follow_up_date)
                 return (
-                  <button
-                    key={g.id}
-                    onClick={() => setEditingGuest(g)}
-                    style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '6px 10px', textAlign: 'left', background: 'white', border: '1px solid var(--warning-border)', borderRadius: 'var(--radius)', cursor: 'pointer' }}
-                  >
-                    <span style={{ fontWeight: 600, fontSize: 'var(--fs-base)', color: 'var(--text)' }}>{g.name}</span>
-                    {g.company_name && <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>{g.company_name}</span>}
-                    {status && <FollowUpBadge status={status} date={g.next_follow_up_date} />}
-                  </button>
+                  <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <button
+                      onClick={() => setEditingGuest(g)}
+                      style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '10px', padding: '6px 10px', textAlign: 'left', background: 'white', border: '1px solid var(--warning-border)', borderRadius: 'var(--radius)', cursor: 'pointer' }}
+                    >
+                      <span style={{ fontWeight: 600, fontSize: 'var(--fs-base)', color: 'var(--text)' }}>{g.name}</span>
+                      {g.company_name && <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>{g.company_name}</span>}
+                      {status && <FollowUpBadge status={status} date={g.next_follow_up_date} />}
+                    </button>
+                    {STANDING_REMINDER_STAGES.includes(g.stage) && (
+                      <button className="btn btn-sm btn-secondary" onClick={() => handleCheckIn(g)} title="Log the check-in and set the next one 30 days out">
+                        Checked in, next in 30d
+                      </button>
+                    )}
+                  </div>
                 )
               })}
             </div>
@@ -356,7 +389,16 @@ function PodcastBoard() {
           onSave={async (formData) => {
             try {
               if (editingGuest) {
-                await updatePodcastGuest(editingGuest.id, formData)
+                // A stage changed in the form fills in the same dates a drag would,
+                // but never over a date typed into the form.
+                const stamps = stageStamps(editingGuest, formData.stage, istToday())
+                const filled = { ...formData }
+                for (const [k, v] of Object.entries(stamps)) {
+                  const typed = filled[k]
+                  const untouched = typed == null || String(typed).slice(0, 10) === String(editingGuest[k] || '').slice(0, 10)
+                  if (untouched) filled[k] = v
+                }
+                await updatePodcastGuest(editingGuest.id, filled)
                 toast.success('Guest updated')
               } else {
                 await createPodcastGuest(formData, currentPerson?.id)
@@ -372,6 +414,32 @@ function PodcastBoard() {
           }}
         />
       )}
+    </div>
+  )
+}
+
+// The month's podcast numbers (podcastPolicy.podcastPlanNumbers). A target
+// shows only where the month's plan sets one.
+function PlanStrip({ plan }) {
+  const tiles = [
+    { label: `Booked for ${monthLabel(plan.nextMonth)} (date agreed)`, value: plan.bookedNextMonth, target: plan.targets.bookedNextMonth },
+    { label: `Published in ${monthLabel(plan.month)}`, value: plan.published, target: plan.targets.published },
+    { label: 'Recorded, not published', value: plan.unpublished, warn: plan.unpublished > 0 },
+  ]
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginBottom: '16px' }}>
+      {tiles.map(t => {
+        const behind = t.target != null && t.value < t.target
+        return (
+          <div key={t.label} className="card" style={{ padding: '12px 16px', borderLeft: `3px solid ${t.warn || behind ? 'var(--warning)' : 'var(--primary)'}` }}>
+            <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>{t.label}</div>
+            <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
+              {t.value}
+              {t.target != null && <span style={{ fontSize: 'var(--fs-base)', fontWeight: 500, color: 'var(--text-muted)' }}> / {t.target} target</span>}
+            </div>
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -402,9 +470,15 @@ function DateChips({ guest }) {
     guest.recording_date && (guest.stage === 'booked' ? `Recording ${guest.recording_date}` : `Recorded ${guest.recording_date}`),
     guest.published_date && `Published ${guest.published_date}`,
   ].filter(Boolean)
-  if (!chips.length) return null
+  const unpublished = isUnpublished(guest)
+  if (!chips.length && !unpublished) return null
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginBottom: '6px' }}>
+      {unpublished && (
+        <span title="Recorded, no episode link or publish date yet" style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, padding: '2px 6px', borderRadius: 'var(--radius-pill)', background: 'var(--warning-bg)', color: 'var(--warning-text-strong)' }}>
+          Not published
+        </span>
+      )}
       {chips.map(t => (
         <span key={t} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: 'var(--fs-xs)', fontWeight: 600, padding: '2px 6px', borderRadius: 'var(--radius-pill)', background: 'var(--primary-light)', color: 'var(--primary-strong)' }}>
           <Calendar size={10} /> {t}

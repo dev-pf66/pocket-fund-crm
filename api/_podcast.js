@@ -1,6 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 import { fetchAllRows } from './_db.js'
 import { PODCAST_STAGE_KEYS, PODCAST_CHANNEL_KEYS } from '../src/lib/pipelines.js'
+import { stageStamps } from '../src/lib/podcastPolicy.js'
+import { istToday } from '../src/lib/dateUtils.js'
 
 const supabaseUrl = process.env.VITE_SUPABASE_URL
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -120,6 +122,16 @@ async function handlePatch(req, res) {
     const updates = pick(body)
     if (Object.keys(updates).length === 0) {
       return res.status(400).json({ success: false, error: `No updatable fields provided. Allowed: ${FIELDS.join(', ')}` })
+    }
+
+    // A stage change fills in what the board's move would (podcastPolicy),
+    // except any field this request sets itself.
+    if (updates.stage) {
+      const { data: current, error: readError } = await supabase.from('crm_podcast_pipeline').select('*').eq('id', id).maybeSingle()
+      if (readError) throw readError
+      if (!current) return res.status(404).json({ success: false, error: 'Guest not found' })
+      const stamps = stageStamps(current, updates.stage, istToday())
+      for (const [k, v] of Object.entries(stamps)) if (updates[k] === undefined) updates[k] = v
     }
 
     const { data, error } = await supabase.from('crm_podcast_pipeline').update(updates).eq('id', id).select().maybeSingle()
