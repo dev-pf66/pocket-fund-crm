@@ -20,7 +20,7 @@ import { logActivity } from './leads.js'
 import { clientNumbers, clientHealth, paceFraction, promiseFor } from '../clientHealth.js'
 
 const LEAD_SELECT = 'id, name, firm_name, email, phone, linkedin_url, assigned_to, engagement_model, ' +
-  'service_agreement_url, nda_url, investment_thesis, notes, last_activity_date, created_at'
+  'service_agreement_url, nda_url, mandate_doc_url, mandate_checklist_url, tracker_client_id, investment_thesis, notes, last_activity_date, created_at'
 
 async function readClientData(ids) {
   if (!ids.length) return { activities: [], sellers: [], proposals: [], events: [], tags: [] }
