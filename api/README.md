@@ -212,6 +212,9 @@ Content-Type: application/json
 | `reach_out_later_date` | string | No | ISO date (`YYYY-MM-DD`) |
 | `nda_url` | string | No | Google Drive link to the signed NDA. Must start with http(s):// (DB CHECK, migration 068). Also PATCHable. |
 | `service_agreement_url` | string | No | Google Drive link to the signed service agreement. Same rule. Also PATCHable. |
+| `mandate_doc_url` | string | No | Link to the client's mandate file (migration 075, Dev 2026-12-24). http(s) only. Also PATCHable. |
+| `mandate_checklist_url` | string | No | Link to the mandate checklist. http(s) only. Also PATCHable. |
+| `tracker_client_id` | integer | No | Task-tracker `clients.id` of the same business (positive integer or null). Also PATCHable. `firm_name` (the business name) is PATCHable too. |
 | `aum` | string | No | Assets under management |
 | `investment_thesis` | string | No | |
 | `portfolio_size` | number | No | |

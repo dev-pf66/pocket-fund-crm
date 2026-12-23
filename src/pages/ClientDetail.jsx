@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { getClient, logClientOutreach, logActivity } from '../lib/crm-api'
+import { getClient, logClientOutreach, logActivity, updateLead } from '../lib/crm-api'
 import { useApp } from '../App'
 import { istToday } from '../lib/dateUtils'
 import { periodBounds } from '../lib/salesPeriods'
 import { SELLER_STAGES } from '../lib/pipelines'
 import { isClientTouch, touchText } from '../lib/clientHealth'
 import { StatusPill, Meter } from '../components/ClientBits'
+import { MANDATE_LINK_FIELDS, mandateFieldsError, normaliseMandateFields, trackerClientUrl } from '../lib/mandateFile'
 
 // One client (Dev, 2026-12-11): the numbers against the promise, what is going well and what is
 // not, the targets we are working for them, and every touch point and piece of work as a
@@ -59,6 +60,87 @@ function buildFeed(activities, sellers) {
 }
 
 const KIND_COLOR = { touch: 'var(--primary)', deal: 'var(--success)', work: 'var(--warning-text)', note: 'var(--gray-400)' }
+
+// The one mandate page (Dev, 2026-12-24): the business name and every document for this mandate,
+// in one place, the same as in the task tracker. A missing item is shown as "not linked yet",
+// never hidden, so the gaps are visible.
+function MandateFilePanel({ lead, personId, onSaved }) {
+  const [editing, setEditing] = useState(false)
+  const [form, setForm] = useState({})
+  const [saving, setSaving] = useState(false)
+  const [err, setErr] = useState(null)
+  const trackerUrl = trackerClientUrl(lead.tracker_client_id)
+
+  const startEdit = () => {
+    setForm({
+      firm_name: lead.firm_name || '',
+      ...Object.fromEntries(MANDATE_LINK_FIELDS.map(f => [f.key, lead[f.key] || ''])),
+      tracker_client_id: lead.tracker_client_id ?? '',
+    })
+    setErr(null); setEditing(true)
+  }
+
+  const save = async (e) => {
+    e.preventDefault()
+    const bad = mandateFieldsError(form)
+    if (bad) { setErr(bad); return }
+    const clean = normaliseMandateFields(form)
+    clean.firm_name = String(form.firm_name || '').trim() || null
+    setSaving(true); setErr(null)
+    try {
+      await updateLead(lead.id, clean, personId)
+      setEditing(false)
+      await onSaved()
+    } catch (e2) { setErr(e2.message) } finally { setSaving(false) }
+  }
+
+  const row = (label, node) => (
+    <div style={{ display: 'flex', gap: 8, padding: '4px 0' }}>
+      <span className="text-muted" style={{ width: 150, flex: '0 0 150px' }}>{label}</span>{node}
+    </div>
+  )
+  const link = (url) => url
+    ? <a href={url} target="_blank" rel="noreferrer">Open</a>
+    : <span className="text-muted">not linked yet</span>
+
+  return (
+    <div className="card">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <h2 style={{ margin: 0 }}>Mandate file</h2>
+        {!editing && <button type="button" className="btn" onClick={startEdit}>Edit</button>}
+      </div>
+      {!editing ? (
+        <div style={{ marginTop: 8 }}>
+          {row('Business name', lead.firm_name ? <strong>{lead.firm_name}</strong> : <span className="text-muted">not set (showing contact name)</span>)}
+          {MANDATE_LINK_FIELDS.map(f => <div key={f.key}>{row(f.label, link(lead[f.key]))}</div>)}
+          {row('Task tracker', trackerUrl
+            ? <a href={trackerUrl} target="_blank" rel="noreferrer">Open in task tracker</a>
+            : <span className="text-muted">not linked yet</span>)}
+        </div>
+      ) : (
+        <form onSubmit={save} style={{ marginTop: 8 }}>
+          <div className="form-group">
+            <label>Business name</label>
+            <input value={form.firm_name} onChange={e => setForm({ ...form, firm_name: e.target.value })} />
+          </div>
+          {MANDATE_LINK_FIELDS.map(f => (
+            <div className="form-group" key={f.key}>
+              <label>{f.label} link</label>
+              <input value={form[f.key]} placeholder="https://…" onChange={e => setForm({ ...form, [f.key]: e.target.value })} />
+            </div>
+          ))}
+          <div className="form-group">
+            <label>Task tracker client id</label>
+            <input inputMode="numeric" value={form.tracker_client_id} placeholder="e.g. 12" onChange={e => setForm({ ...form, tracker_client_id: e.target.value })} />
+          </div>
+          {err && <div style={{ color: 'var(--danger-text)', marginBottom: 8 }}>{err}</div>}
+          <button className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>{' '}
+          <button type="button" className="btn" onClick={() => setEditing(false)}>Cancel</button>
+        </form>
+      )}
+    </div>
+  )
+}
 
 function ClientDetail() {
   const { id } = useParams()
@@ -131,6 +213,8 @@ function ClientDetail() {
       {!data.is_client && (
         <div className="card" style={{ color: 'var(--danger-text)' }}>This lead is not at the Client stage (or is archived), so it is not on the Clients list.</div>
       )}
+
+      <MandateFilePanel lead={lead} personId={currentPerson?.id} onSaved={load} />
 
       <div className="tabs">
         {PERIODS.map(x => (

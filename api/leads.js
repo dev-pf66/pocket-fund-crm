@@ -8,6 +8,7 @@ import { handleMcp } from './_mcp.js'
 import { fetchAllRows } from './_db.js'
 import { authorizeMcp, mcpUnauthorized, handleProtectedResourceMetadata } from './_mcp-auth.js'
 import { resolvePersonByEmail } from './_people.js'
+import { mandateFieldsError, normaliseMandateFields } from '../src/lib/mandateFile.js'
 
 const supabaseUrl = process.env.VITE_SUPABASE_URL
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -56,7 +57,9 @@ const ALLOWED_FIELDS = [
   'reach_out_later_date', 'aum', 'investment_thesis', 'portfolio_size',
   'fund_vintage', 'assigned_to', 'created_by',
   // Google Drive links to the signed NDA / service agreement (migration 068)
-  'nda_url', 'service_agreement_url'
+  'nda_url', 'service_agreement_url',
+  // The one mandate page (migration 075, Dev 2026-12-24)
+  'mandate_doc_url', 'mandate_checklist_url', 'tracker_client_id'
 ]
 
 function authenticate(req) {
@@ -83,7 +86,9 @@ const PATCH_FIELDS = [
   'lead_type', 'lead_source', 'lead_channel', 'buying_timeline', 'investment_thesis',
   'prior_acquisitions', 'engagement_model',
   'outreach_stage', 'location', 'fit_score', 'first_contact_date', 'message_content',
-  'nda_url', 'service_agreement_url'
+  'nda_url', 'service_agreement_url',
+  // The one mandate page (migration 075, Dev 2026-12-24): the business name + its links
+  'firm_name', 'mandate_doc_url', 'mandate_checklist_url', 'tracker_client_id'
 ]
 
 export default async function handler(req, res) {
@@ -326,6 +331,9 @@ export async function handlePost(req, res) {
       })
     }
 
+    const mandateErr = mandateFieldsError(body)
+    if (mandateErr) return res.status(400).json({ success: false, error: mandateErr })
+
     // Whitelist fields
     const insert = {}
     for (const field of ALLOWED_FIELDS) {
@@ -333,6 +341,7 @@ export async function handlePost(req, res) {
         insert[field] = body[field]
       }
     }
+    Object.assign(insert, normaliseMandateFields(insert))
 
     // Whichever one the caller supplied, both end up set — the boards filter on
     // `created_by OR assigned_to` but the owner LABEL reads assigned_to, so a
@@ -378,6 +387,10 @@ export async function handlePatch(req, res) {
         updates[field] = body[field]
       }
     }
+
+    const mandateErr = mandateFieldsError(updates)
+    if (mandateErr) return res.status(400).json({ success: false, error: mandateErr })
+    Object.assign(updates, normaliseMandateFields(updates))
 
     if (Object.keys(updates).length === 0) {
       return res.status(400).json({
