@@ -1,17 +1,27 @@
 import { describe, it, expect } from 'vitest'
-import { SOP_TABS, sopTab, SOP_CATEGORY, SELLER_SOP_CATEGORY } from '../src/lib/sops'
+import { SOP_TABS, sopTab, SOP_CATEGORY, SELLER_SOP_CATEGORY, ANALYST_SOP_CATEGORY } from '../src/lib/sops'
 
-// Dev, 2026-12-12: the SOPs page has a Buyers tab (the original sales ladder)
-// and a Sellers tab (mandate delivery). Each tab reads its own category.
+// Dev, 2026-12-24: the SOPs page has a Sales tab (the buyer ladder, category
+// 'sops') and an Analysts tab (the analyst journey, category 'sops_analysts').
+// It replaced Buyers | Sellers (2026-12-12). The old seller rows are kept but
+// no tab reads them, and old links still land on the right tab.
 describe('SOP tabs', () => {
-  it('has Buyers first, then Sellers, each on its own category', () => {
-    expect(SOP_TABS.map(t => t.key)).toEqual(['buyers', 'sellers'])
-    expect(sopTab('buyers').category).toBe(SOP_CATEGORY)
-    expect(sopTab('sellers').category).toBe(SELLER_SOP_CATEGORY)
-    expect(SOP_CATEGORY).not.toBe(SELLER_SOP_CATEGORY)
+  it('has Sales first, then Analysts, each on its own category', () => {
+    expect(SOP_TABS.map(t => t.key)).toEqual(['sales', 'analysts'])
+    expect(SOP_TABS.map(t => t.label)).toEqual(['Sales', 'Analysts'])
+    expect(sopTab('sales').category).toBe(SOP_CATEGORY)
+    expect(sopTab('analysts').category).toBe(ANALYST_SOP_CATEGORY)
+    expect(SOP_CATEGORY).not.toBe(ANALYST_SOP_CATEGORY)
   })
-  it('falls back to Buyers for a missing or unknown tab', () => {
-    expect(sopTab(null).key).toBe('buyers')
-    expect(sopTab('nonsense').key).toBe('buyers')
+  it('no tab reads the retired seller rows', () => {
+    expect(SOP_TABS.map(t => t.category)).not.toContain(SELLER_SOP_CATEGORY)
+  })
+  it('sends old links to the new tabs', () => {
+    expect(sopTab('buyers').key).toBe('sales')
+    expect(sopTab('sellers').key).toBe('analysts')
+  })
+  it('falls back to Sales for a missing or unknown tab', () => {
+    expect(sopTab(null).key).toBe('sales')
+    expect(sopTab('nonsense').key).toBe('sales')
   })
 })

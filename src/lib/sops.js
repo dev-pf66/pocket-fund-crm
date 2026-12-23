@@ -7,18 +7,29 @@
  * also add SOPs in there"): Buyers = how we win clients (the original
  * ladder, category 'sops'), Sellers = how we deliver for them: finding the
  * businesses a client can buy (category 'sops_sellers').
+ *
+ * Since 2026-12-24 (Dev: "Go ahead with turning sellers tab into analysts and
+ * rename CRM, the app to CRM, and then ... make the sales tab the sales"):
+ * Sales = the buyer ladder (category 'sops', unchanged), Analysts = the
+ * analyst journey, day one to deal close (category 'sops_analysts'). The old
+ * 'sops_sellers' rows are kept, not deleted, and no longer shown on a tab.
+ * Old links (?tab=buyers, ?tab=sellers) still land on the right tab.
  */
 export const SOP_CATEGORY = 'sops'
-export const SELLER_SOP_CATEGORY = 'sops_sellers'
+export const SELLER_SOP_CATEGORY = 'sops_sellers' // retired from the tabs 2026-12-24, rows kept
+export const ANALYST_SOP_CATEGORY = 'sops_analysts'
 
 export const SOP_TABS = [
-  { key: 'buyers', label: 'Buyers', category: SOP_CATEGORY, blurb: 'How we win clients: who we are, outreach, calls and closing.' },
-  { key: 'sellers', label: 'Sellers', category: SELLER_SOP_CATEGORY, blurb: 'How we deliver for clients: understanding what they want, and finding the businesses they can buy.' },
+  { key: 'sales', label: 'Sales', category: SOP_CATEGORY, blurb: 'How we win clients: who we are, outreach, calls and closing.' },
+  { key: 'analysts', label: 'Analysts', category: ANALYST_SOP_CATEGORY, blurb: 'How analysts deliver for clients: day one, the target list, outreach to owners, seller calls, and deal to close.' },
 ]
+
+const TAB_ALIASES = { buyers: 'sales', sellers: 'analysts' }
 
 /** The tab for a ?tab= value, falling back to Buyers for anything unknown. */
 export function sopTab(key) {
-  return SOP_TABS.find(t => t.key === key) || SOP_TABS[0]
+  const k = TAB_ALIASES[key] || key
+  return SOP_TABS.find(t => t.key === k) || SOP_TABS[0]
 }
 
 export const STARTER_SOPS = [

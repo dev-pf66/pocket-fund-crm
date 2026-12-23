@@ -14,7 +14,8 @@ const CATEGORIES = {
   analytics: { label: 'Analytics', icon: '📊', color: '#06b6d4' },
   sellers: { label: 'Indian Sellers', icon: '🏪', color: '#f97316' },
   sops: { label: 'Sales SOPs', icon: '📘', color: '#0ea5e9' },
-  sops_sellers: { label: 'Seller SOPs', icon: '📗', color: '#16a34a' }
+  sops_sellers: { label: 'Seller SOPs (retired)', icon: '📗', color: '#16a34a' },
+  sops_analysts: { label: 'Analyst SOPs', icon: '📙', color: '#d97706' }
 }
 
 function Help() {

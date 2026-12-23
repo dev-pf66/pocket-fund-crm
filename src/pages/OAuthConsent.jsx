@@ -43,7 +43,7 @@ function OAuthConsent() {
   return (
     <div className="login-page">
       <div className="login-card">
-        <h1>PF Sales CRM</h1>
+        <h1>PF CRM</h1>
         {!authorizationId && (
           <div className="error-message">
             Missing authorization_id. Start the connection again from the app you are connecting.

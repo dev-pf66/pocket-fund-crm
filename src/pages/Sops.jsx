@@ -23,7 +23,7 @@ function Sops() {
   // What was last loaded, and for which tab, so switching tabs shows Loading… without a reset in the effect.
   const [loaded, setLoaded] = useState({ category: null, articles: null, error: null })
   const [open, setOpen] = useState({})
-  // Buyers | Sellers (Dev, 2026-12-12). The tab is in the URL so /sops?tab=sellers can be shared.
+  // Sales | Analysts (Dev, 2026-12-24; was Buyers | Sellers from 2026-12-12). The tab is in the URL so /sops?tab=analysts can be shared.
   const [params, setParams] = useSearchParams()
   const tab = sopTab(params.get('tab'))
 
@@ -62,7 +62,7 @@ function Sops() {
       </div>
       <p style={{ color: 'var(--text-muted)', marginTop: '8px' }}>
         {tab.blurb}
-        {isAdmin && ` To add one: Write or edit SOPs → New article → category "${tab.key === 'sellers' ? 'Seller SOPs' : 'Sales SOPs'}".`}
+        {isAdmin && ` To add one: Write or edit SOPs → New article → category "${tab.key === 'analysts' ? 'Analyst SOPs' : 'Sales SOPs'}".`}
       </p>
 
       <div className="card">
