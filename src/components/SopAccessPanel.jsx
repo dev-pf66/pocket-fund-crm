@@ -6,7 +6,7 @@ import { getCategoryAudience, setCategoryAudience, getCategoryGrantIds, setCateg
 /**
  * Admin-only: who reads this SOP tab (Dev, 2026-12-24: "which I can manage who has access to
  * what"). Everyone, or admins plus the people ticked here. The database enforces it (migration
- * 076); this panel only writes the two access tables, which only an admin can write.
+ * 077); this panel only writes the two access tables, which only an admin can write.
  */
 export default function SopAccessPanel({ category, label, currentPersonId }) {
   const [state, setState] = useState({ category: null, audience: null, grants: [], people: [], error: null })

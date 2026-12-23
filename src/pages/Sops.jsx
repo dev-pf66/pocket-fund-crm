@@ -18,7 +18,7 @@ import SopAccessPanel from '../components/SopAccessPanel'
  * Stored as crm_help_articles with category 'sops', so admins write and edit
  * them in the existing Help editor (/help/admin) and nothing new has to be
  * kept in sync. Everyone can read them here, except a tab an admin has
- * limited (Dev, 2026-12-24): the database hides it (migration 076) and the
+ * limited (Dev, 2026-12-24): the database hides it (migration 077) and the
  * tab only appears once crm_hidden_help_categories() says it may.
  */
 function Sops() {

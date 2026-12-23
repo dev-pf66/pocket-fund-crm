@@ -152,7 +152,7 @@ function Help() {
           >
             All Topics
           </button>
-          {/* A restricted category's chip shows only to someone the database lets read it (migration 076). */}
+          {/* A restricted category's chip shows only to someone the database lets read it (migration 077). */}
           {Object.entries(CATEGORIES).filter(([key]) => key !== 'sops_case_studies' || articles.some(a => a.category === key)).map(([key, cat]) => (
             <button
               key={key}

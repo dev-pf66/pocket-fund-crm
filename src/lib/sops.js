@@ -18,7 +18,7 @@
  * Case studies (Dev, 2026-12-24): "case studies from the perspective of the
  * people that work for us ... these will only become available to you once
  * you're an admin or a manager ... which I can manage who has access to what."
- * Who reads a category is enforced in the database (migration 076: the
+ * Who reads a category is enforced in the database (migration 077: the
  * crm_hidden_help_categories() function behind the crm_help_articles read
  * policy). The `restricted` flag here only keeps the tab out of view until
  * the database says the reader may see it. It is not the lock.

@@ -6,7 +6,7 @@ import { SOP_TABS, sopTab, visibleTabs, SOP_CATEGORY, SELLER_SOP_CATEGORY, ANALY
 // It replaced Buyers | Sellers (2026-12-12). The old seller rows are kept but
 // no tab reads them, and old links still land on the right tab.
 // Same day: a Case studies tab for managers and admins only. The database is
-// the lock (migration 076); these tests pin that the tab stays out of view
+// the lock (migration 077); these tests pin that the tab stays out of view
 // until the database says the reader may see it.
 describe('SOP tabs', () => {
   it('has Sales first, then Analysts, then Case studies, each on its own category', () => {

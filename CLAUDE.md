@@ -75,7 +75,7 @@ Unlike marseille, this worktree is simple: `origin` = github.com/dev-pf66/pocket
     `curl -sD- -o/dev/null "https://lzydgdzjrgvqglxmyfjk.supabase.co/auth/v1/verify?token=probe&type=recovery&redirect_to=<urlencoded-url>" -H "apikey: $VITE_SUPABASE_ANON_KEY" | grep -i ^location:`
     If the `location` comes back as your requested URL, it is allowlisted; if it comes back as something else, it is not.
   - Do **not** "fix" this with `supabase config push` — with no `config.toml` in this repo it pushes CLI defaults and overwrites the project's entire auth config.
-- **SOP access, and two doors closed (Dev, 2026-12-24, migration 076, `/lockdown`).** Dev: *"case studies
+- **SOP access, and two doors closed (Dev, 2026-12-24, migration 077, `/lockdown`).** Dev: *"case studies
   from the perspective of the people that work for us ... these will only become available to you once you're
   an admin or a manager ... which I can manage who has access to what."*
   - Each help category is `everyone` (the default, also with no row) or `granted` (admins plus the people
@@ -87,14 +87,14 @@ Unlike marseille, this worktree is simple: `origin` = github.com/dev-pf66/pocket
   - **The tab hiding in `src/lib/sops.js` (`restricted`, `visibleTabs`) is NOT the lock.** The database is.
     Any future API or MCP path that reads help articles runs as the service role and must filter on the same
     rule, or it reopens the tab.
-  - **Before 076, anon held every grant on `crm_help_articles` with `USING (true)` policies TO public**, so
+  - **Before 077, anon held every grant on `crm_help_articles` with `USING (true)` policies TO public**, so
     the public anon key (in the bundle) could read, edit and delete every SOP. anon is now revoked.
-  - **Before 076, any signed-in user could set `people.is_admin = true` on their own row** through
+  - **Before 077, any signed-in user could set `people.is_admin = true` on their own row** through
     `self_or_admin_update_people`. `trg_people_guard_is_admin` (SECURITY INVOKER on purpose, so
     `current_user` is the caller) now refuses a non-admin's change with 42501 and forces `false` on a
     non-admin insert. The service role and the owner pass. Don't "simplify" it to SECURITY DEFINER: then
     `current_user` is the owner and every caller passes.
-  - Probes (rolled back, as real people, 2026-12-24 after apply): non-admin 16 and 22 read 46 analyst / 40
+  - Probes (rolled back, as real people, 2026-12-24 after apply; applied as Supabase version 20261224051509 while the file was still numbered 076): non-admin 16 and 22 read 46 analyst / 40
     sales / 10 help rows, edit 0, delete 0, `make_self_admin` 42501, own-name edit 1, hidden = 1. Admin 1 reads
     all and writes. anon: 42501 on read and delete. Reads 0.5–6 ms. The probe needs an `email` claim here
     (`current_person_id()` reads `auth.jwt()->>'email'`), unlike the tracker.

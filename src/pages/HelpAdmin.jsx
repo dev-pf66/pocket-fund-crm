@@ -19,7 +19,7 @@ const CATEGORIES = [
   { value: 'sops_sellers', label: '📗 Seller SOPs (retired 2026-12-24)' },
   // Analyst SOPs (Dev, 2026-12-24): the Analysts tab on /sops.
   { value: 'sops_analysts', label: '📙 Analyst SOPs' },
-  // Case studies (Dev, 2026-12-24): managers and admins only, enforced by migration 076.
+  // Case studies (Dev, 2026-12-24): managers and admins only, enforced by migration 077.
   { value: 'sops_case_studies', label: '🔒 Case studies (managers)' }
 ]
 

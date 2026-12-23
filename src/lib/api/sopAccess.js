@@ -1,7 +1,7 @@
 /**
  * Who reads each SOP tab (Dev, 2026-12-24: "which I can manage who has access to what").
  *
- * The rule lives in the database, migration 076: a category is 'everyone' (the default, also when
+ * The rule lives in the database, migration 077: a category is 'everyone' (the default, also when
  * it has no row) or 'granted' (admins plus the people granted it). crm_hidden_help_categories()
  * returns what the caller may not read, and the crm_help_articles read policy filters on it.
  * Only admins can write these two tables. A grant is revoked by stamping revoked_at, never deleted.
