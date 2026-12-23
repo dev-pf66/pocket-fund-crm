@@ -25,7 +25,12 @@ function ClientCard({ c, ownerName }) {
     <Link to={`/clients/${c.lead.id}`} className="card" style={{ display: 'block', color: 'inherit', textDecoration: 'none', marginBottom: 0 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
         <h2 style={{ margin: 0 }}>{c.lead.firm_name || c.lead.name}</h2>
-        <StatusPill status={c.health.status} />
+        <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          {c.missing.length > 0 && (
+            <span className="text-muted" title={c.missing.map(m => m.label).join(', ')} style={{ fontSize: 'var(--fs-sm)' }}>{c.missing.length} to fill</span>
+          )}
+          <StatusPill status={c.health.status} />
+        </span>
       </div>
       <div className="text-muted" style={{ fontSize: 'var(--fs-sm)', margin: '4px 0 10px' }}>
         {[c.lead.firm_name ? c.lead.name : null, ownerName, c.mandate, c.lead.engagement_model,

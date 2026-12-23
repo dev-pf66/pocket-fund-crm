@@ -49,6 +49,9 @@ The key is stored in the `CRM_API_KEY` Vercel environment variable.
 | `DELETE` | [`/api/leads?resource=tags&lead_id=&tag_id=`](#delete-apileadsresourcetagslead_id123tag_id11) | API key | Unassign a tag from one lead |
 | `GET`/`POST`/`PATCH` | [`/api/leads?resource=partners`](#partners) | API key | Partners board (no delete) |
 | `GET`/`POST`/`PATCH` | [`/api/leads?resource=podcast`](#podcast-guests) | API key | Podcast guest board (no delete) |
+| `GET`/`POST`/`PATCH` | [`/api/leads?resource=client-kpis`](#client-kpis-and-gaps) | API key | A client's KPIs (archive, no delete) |
+| `GET`/`POST` | [`/api/leads?resource=client-kpi-readings`](#client-kpis-and-gaps) | API key | KPI actuals per period (upsert) |
+| `GET` | [`/api/leads?resource=client-gaps`](#client-kpis-and-gaps) | API key | What each client record is still missing |
 | `GET` | [`/api/leads?resource=sales&view=dashboard`](#sales-funnel) | API key | The Sales page: meetings held (new people), follow-ups, proposals, clients, per person |
 | `GET` | [`/api/leads?resource=sales&view=first_meetings`](#sales-funnel) | API key | One row per lead: its first held meeting or call (what the tracker's Plan card counts) |
 | `GET` | [`/api/leads?resource=sales&view=proposals`](#sales-funnel) | API key | The proposals board |
@@ -215,6 +218,12 @@ Content-Type: application/json
 | `mandate_doc_url` | string | No | Link to the client's mandate file (migration 075, Dev 2026-12-24). http(s) only. Also PATCHable. |
 | `mandate_checklist_url` | string | No | Link to the mandate checklist. http(s) only. Also PATCHable. |
 | `tracker_client_id` | integer | No | Task-tracker `clients.id` of the same business (positive integer or null). Also PATCHable. `firm_name` (the business name) is PATCHable too. |
+| `agreement_status` | string | No | `not_sent` / `sent` / `signed` / `ended` (or null). Migration 076, Dev 2026-12-24. Also PATCHable. |
+| `agreement_signed_on` | string | No | ISO date the agreement was signed. Also PATCHable. |
+| `retainer_amount` | number | No | Monthly retainer, 0 or more; pair with `retainer_currency`. Also PATCHable. |
+| `retainer_currency` | string | No | `USD` / `INR` / `EUR` / `GBP`. Also PATCHable. |
+| `success_fee_terms` | string | No | Success fee in plain words. Also PATCHable. |
+| `engagement_start_on` / `engagement_end_on` | string | No | ISO dates. Also PATCHable. |
 | `aum` | string | No | Assets under management |
 | `investment_thesis` | string | No | |
 | `portfolio_size` | number | No | |
@@ -914,6 +923,22 @@ board's keys (`"M&A Advisor"` → `m_a_advisor`) and de-duplicated.
 **No DELETE**, deliberately — move a dead partner to `passed`.
 
 ---
+
+## Client KPIs and gaps
+
+Migration 076 (Dev, 2026-12-24: the CRM tracks the agreements, the engagement and the KPIs the client gives us and we give them).
+Dispatched from `api/leads.js` (logic in `api/_client-kpis.js`; Hobby 12-function cap). No DELETE: archive a KPI instead.
+The agreement fields are on the lead (`PATCH /api/leads?id=N`, see the field table). A KPI is `set_by` `client` or `us`, with an optional
+`target` and `unit`, over a `period` of `month` / `quarter` / `engagement`.
+
+| Method | Route | Does |
+|---|---|---|
+| `GET` | `/api/leads?resource=client-kpis&lead_id=3069` | A client's KPIs (add `include_archived=true` for archived ones). `&id=5` reads one |
+| `POST` | `/api/leads?resource=client-kpis` | Body `{lead_id, name, set_by, target?, unit?, period?, notes?, created_by?}` (period defaults to `month`) |
+| `PATCH` | `/api/leads?resource=client-kpis&id=5` | Any of `name, set_by, target, unit, period, notes, is_archived` |
+| `GET` | `/api/leads?resource=client-kpi-readings&kpi_id=5` | Readings, newest period first (or `lead_id=3069` for all of a client's KPIs) |
+| `POST` | `/api/leads?resource=client-kpi-readings` | Body `{kpi_id, period_start: "2026-12-01", actual, note?, logged_by?}`. Upserts on `(kpi_id, period_start)` |
+| `GET` | `/api/leads?resource=client-gaps` | Every non-archived client: `{id, firm_name, name, assigned_to, missing: [{key, label}]}` from `src/lib/clientCompleteness.js` |
 
 ## Podcast guests
 

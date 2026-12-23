@@ -9,6 +9,8 @@ import { fetchAllRows } from './_db.js'
 import { authorizeMcp, mcpUnauthorized, handleProtectedResourceMetadata } from './_mcp-auth.js'
 import { resolvePersonByEmail } from './_people.js'
 import { mandateFieldsError, normaliseMandateFields } from '../src/lib/mandateFile.js'
+import { handleClientKpis, handleClientKpiReadings, handleClientGaps } from './_client-kpis.js'
+import { AGREEMENT_API_FIELDS, agreementFieldsError, normaliseAgreementFields } from '../src/lib/clientAgreement.js'
 
 const supabaseUrl = process.env.VITE_SUPABASE_URL
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -59,7 +61,9 @@ const ALLOWED_FIELDS = [
   // Google Drive links to the signed NDA / service agreement (migration 068)
   'nda_url', 'service_agreement_url',
   // The one mandate page (migration 075, Dev 2026-12-24)
-  'mandate_doc_url', 'mandate_checklist_url', 'tracker_client_id'
+  'mandate_doc_url', 'mandate_checklist_url', 'tracker_client_id',
+  // Agreement and fees (migration 076, Dev 2026-12-24)
+  ...AGREEMENT_API_FIELDS
 ]
 
 function authenticate(req) {
@@ -88,7 +92,9 @@ const PATCH_FIELDS = [
   'outreach_stage', 'location', 'fit_score', 'first_contact_date', 'message_content',
   'nda_url', 'service_agreement_url',
   // The one mandate page (migration 075, Dev 2026-12-24): the business name + its links
-  'firm_name', 'mandate_doc_url', 'mandate_checklist_url', 'tracker_client_id'
+  'firm_name', 'mandate_doc_url', 'mandate_checklist_url', 'tracker_client_id',
+  // Agreement and fees (migration 076, Dev 2026-12-24)
+  ...AGREEMENT_API_FIELDS
 ]
 
 export default async function handler(req, res) {
@@ -147,6 +153,12 @@ export default async function handler(req, res) {
   if (req.query.resource === 'podcast') {
     return handlePodcast(req, res)
   }
+
+  // Client KPIs, KPI readings and the missing-items list (migration 076, Dev
+  // 2026-12-24) — same reason. See api/_client-kpis.js.
+  if (req.query.resource === 'client-kpis') return handleClientKpis(req, res)
+  if (req.query.resource === 'client-kpi-readings') return handleClientKpiReadings(req, res)
+  if (req.query.resource === 'client-gaps') return handleClientGaps(req, res)
 
   // The sales funnel (proposals, briefing, Sales dashboard) — same reason.
   // See api/_sales.js.
@@ -331,7 +343,7 @@ export async function handlePost(req, res) {
       })
     }
 
-    const mandateErr = mandateFieldsError(body)
+    const mandateErr = mandateFieldsError(body) || agreementFieldsError(body)
     if (mandateErr) return res.status(400).json({ success: false, error: mandateErr })
 
     // Whitelist fields
@@ -341,7 +353,7 @@ export async function handlePost(req, res) {
         insert[field] = body[field]
       }
     }
-    Object.assign(insert, normaliseMandateFields(insert))
+    Object.assign(insert, normaliseAgreementFields(normaliseMandateFields(insert)))
 
     // Whichever one the caller supplied, both end up set — the boards filter on
     // `created_by OR assigned_to` but the owner LABEL reads assigned_to, so a
@@ -388,9 +400,9 @@ export async function handlePatch(req, res) {
       }
     }
 
-    const mandateErr = mandateFieldsError(updates)
+    const mandateErr = mandateFieldsError(updates) || agreementFieldsError(updates)
     if (mandateErr) return res.status(400).json({ success: false, error: mandateErr })
-    Object.assign(updates, normaliseMandateFields(updates))
+    Object.assign(updates, normaliseAgreementFields(normaliseMandateFields(updates)))
 
     if (Object.keys(updates).length === 0) {
       return res.status(400).json({
