@@ -16,7 +16,9 @@ const CATEGORIES = [
   // Sales SOPs (Dev, 2026-12-10): shown on /sops, not only here.
   { value: 'sops', label: '📘 Sales SOPs' },
   // Seller SOPs (Dev, 2026-12-12): the Sellers tab on /sops.
-  { value: 'sops_sellers', label: '📗 Seller SOPs' }
+  { value: 'sops_sellers', label: '📗 Seller SOPs (retired 2026-12-24)' },
+  // Analyst SOPs (Dev, 2026-12-24): the Analysts tab on /sops.
+  { value: 'sops_analysts', label: '📙 Analyst SOPs' }
 ]
 
 const EMPTY_ARTICLE = {

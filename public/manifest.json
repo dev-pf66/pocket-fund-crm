@@ -1,7 +1,7 @@
 {
   "name": "Pocket Fund CRM",
   "short_name": "PF CRM",
-  "description": "Sales CRM for Pocket Fund",
+  "description": "The Pocket Fund CRM: sales and analyst work",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

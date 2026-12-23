@@ -46,7 +46,7 @@ function Layout() {
       </div>
 
       <aside className={`sidebar ${mobileMenuOpen ? 'mobile-open' : ''}`}>
-        <h1>PF Sales CRM</h1>
+        <h1>PF CRM</h1>
         <button
           onClick={() => {
             setMobileMenuOpen(false)

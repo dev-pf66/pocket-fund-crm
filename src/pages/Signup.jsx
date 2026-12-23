@@ -50,7 +50,7 @@ function Signup() {
     <div className="login-page">
       <div className="login-card">
         <h1>Create Account</h1>
-        <p>Pocket Fund Sales CRM</p>
+        <p>Pocket Fund CRM</p>
 
         <form onSubmit={handleSubmit} className="login-form">
           <div className="form-group">
