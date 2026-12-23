@@ -18,13 +18,15 @@ import { supabase } from '../supabase.js'
 import { fetchAllRows, cacheClear } from './core.js'
 import { logActivity } from './leads.js'
 import { clientNumbers, clientHealth, paceFraction, promiseFor } from '../clientHealth.js'
+import { clientMissing } from '../clientCompleteness.js'
 
 const LEAD_SELECT = 'id, name, firm_name, email, phone, linkedin_url, assigned_to, engagement_model, ' +
-  'service_agreement_url, nda_url, mandate_doc_url, mandate_checklist_url, tracker_client_id, investment_thesis, notes, last_activity_date, created_at'
+  'service_agreement_url, nda_url, mandate_doc_url, mandate_checklist_url, tracker_client_id, investment_thesis, notes, last_activity_date, created_at, ' +
+  'agreement_status, agreement_signed_on, retainer_amount, retainer_currency, success_fee_terms, engagement_start_on, engagement_end_on'
 
 async function readClientData(ids) {
-  if (!ids.length) return { activities: [], sellers: [], proposals: [], events: [], tags: [] }
-  const [activities, sellers, proposals, events, tagRows] = await Promise.all([
+  if (!ids.length) return { activities: [], sellers: [], proposals: [], events: [], tags: [], kpis: [], readings: [] }
+  const [activities, sellers, proposals, events, tagRows, kpis] = await Promise.all([
     fetchAllRows(() => supabase.from('crm_lead_activities').select('*').in('lead_id', ids)
       .order('activity_date', { ascending: false }).order('id', { ascending: false })),
     fetchAllRows(() => supabase.from('crm_sellers').select('*').in('client_lead_id', ids)
@@ -36,9 +38,12 @@ async function readClientData(ids) {
       .order('changed_at', { ascending: false }).order('id', { ascending: false })),
     fetchAllRows(() => supabase.from('crm_lead_tags').select('lead_id, tag:crm_tags(name)').in('lead_id', ids)
       .order('lead_id').order('tag_id')),
+    // Client KPIs (migration 076): archived ones stay in the table but are not read here
+    fetchAllRows(() => supabase.from('crm_client_kpis').select('*').in('lead_id', ids)
+      .eq('is_archived', false).order('id')),
   ])
   const tags = tagRows.map(r => ({ lead_id: r.lead_id, name: r.tag?.name })).filter(t => t.name)
-  return { activities, sellers, proposals, events, tags }
+  return { activities, sellers, proposals, events, tags, kpis, readings: [] }
 }
 
 const byLead = (rows, key = 'lead_id') => rows.reduce((m, r) => {
@@ -64,6 +69,7 @@ function summarise(lead, d, { start, end, now }) {
     proposal,
     numbers,
     health,
+    missing: clientMissing(lead, d.kpis[lead.id] || []),
   }
 }
 
@@ -74,7 +80,7 @@ export async function getClients({ start, end, now = new Date() }) {
   const raw = await readClientData(leads.map(l => l.id))
   const d = {
     activities: byLead(raw.activities), sellers: byLead(raw.sellers, 'client_lead_id'),
-    proposals: byLead(raw.proposals), events: byLead(raw.events), tags: byLead(raw.tags),
+    proposals: byLead(raw.proposals), events: byLead(raw.events), tags: byLead(raw.tags), kpis: byLead(raw.kpis),
   }
   const rank = { red: 0, amber: 1, green: 2 }
   return leads.map(l => summarise(l, d, { start, end, now }))
@@ -91,13 +97,21 @@ export async function getClient(id, { start, end, now = new Date() }) {
   const d = {
     activities: { [lead.id]: raw.activities }, sellers: { [lead.id]: raw.sellers },
     proposals: { [lead.id]: raw.proposals }, events: { [lead.id]: raw.events }, tags: { [lead.id]: raw.tags },
+    kpis: { [lead.id]: raw.kpis },
   }
+  const kpiIds = raw.kpis.map(k => k.id)
+  const readings = kpiIds.length
+    ? await fetchAllRows(() => supabase.from('crm_client_kpi_readings').select('*').in('kpi_id', kpiIds)
+      .order('period_start', { ascending: false }).order('id', { ascending: false }))
+    : []
   return {
     ...summarise(lead, d, { start, end, now }),
     is_client: lead.stage === 'client' && !lead.is_archived,
     activities: raw.activities,
     sellers: raw.sellers,
     proposals: raw.proposals,
+    kpis: raw.kpis,
+    readings,
   }
 }
 
@@ -122,4 +136,39 @@ export async function logClientOutreach(leadId, { count, date, notes = '' }, cur
 export async function getClientOptions() {
   return fetchAllRows(() => supabase.from('crm_leads').select('id, name, firm_name')
     .eq('stage', 'client').eq('is_archived', false).order('name').order('id'))
+}
+
+/** Add a KPI to a client (Dev 2026-12-24). set_by is 'client' (they gave it to us) or 'us'. */
+export async function addClientKpi(leadId, { name, set_by, target, unit, period }, currentPersonId = null) {
+  const cleanName = String(name || '').trim()
+  if (!cleanName) throw new Error('Give the KPI a name')
+  if (!['client', 'us'].includes(set_by)) throw new Error('Say who set it: the client or us')
+  const t = target === '' || target == null ? null : Number(target)
+  if (t !== null && !Number.isFinite(t)) throw new Error('Target must be a number')
+  const { data, error } = await supabase.from('crm_client_kpis').insert({
+    lead_id: leadId, name: cleanName, set_by, target: t, unit: String(unit || '').trim() || null,
+    period: period || 'month', created_by: currentPersonId,
+  }).select().single()
+  if (error) throw error
+  cacheClear('clients')
+  return data
+}
+
+/** Archive a KPI. Never deleted. */
+export async function archiveClientKpi(kpiId) {
+  const { error } = await supabase.from('crm_client_kpis').update({ is_archived: true }).eq('id', kpiId)
+  if (error) throw error
+  cacheClear('clients')
+}
+
+/** Log (or replace) the actual for one KPI in the period starting `periodStart`. */
+export async function logClientKpiReading(kpiId, { periodStart, actual, note }, currentPersonId = null) {
+  const n = Number(actual)
+  if (actual === '' || actual == null || !Number.isFinite(n)) throw new Error('Enter the actual as a number')
+  const { data, error } = await supabase.from('crm_client_kpi_readings').upsert({
+    kpi_id: kpiId, period_start: periodStart, actual: n, note: String(note || '').trim() || null, logged_by: currentPersonId,
+  }, { onConflict: 'kpi_id,period_start' }).select().single()
+  if (error) throw error
+  cacheClear('clients')
+  return data
 }

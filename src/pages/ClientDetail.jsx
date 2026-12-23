@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { getClient, logClientOutreach, logActivity, updateLead } from '../lib/crm-api'
+import { getClient, logClientOutreach, logActivity, updateLead, addClientKpi, archiveClientKpi, logClientKpiReading } from '../lib/crm-api'
 import { useApp } from '../App'
 import { istToday } from '../lib/dateUtils'
 import { periodBounds } from '../lib/salesPeriods'
 import { SELLER_STAGES } from '../lib/pipelines'
 import { isClientTouch, touchText } from '../lib/clientHealth'
 import { StatusPill, Meter } from '../components/ClientBits'
+import { AGREEMENT_STATUSES, RETAINER_CURRENCIES, KPI_PERIODS, agreementFieldsError, normaliseAgreementFields, periodStartFor, previousPeriodStart } from '../lib/clientAgreement'
 import { MANDATE_LINK_FIELDS, mandateFieldsError, normaliseMandateFields, trackerClientUrl } from '../lib/mandateFile'
 
 // One client (Dev, 2026-12-11): the numbers against the promise, what is going well and what is
@@ -142,6 +143,237 @@ function MandateFilePanel({ lead, personId, onSaved }) {
   )
 }
 
+// What this client record still needs (Dev, 2026-12-24: "certain stuff that we have to put in ...
+// make sure to ask them to put that in"). Same rules as GET /api/leads?resource=client-gaps.
+function MissingStrip({ missing }) {
+  if (!missing.length) return null
+  return (
+    <div className="card" style={{ borderLeft: '3px solid var(--warning-text)' }}>
+      <strong>To complete this client ({missing.length})</strong>
+      <div className="text-muted" style={{ marginTop: 4 }}>{missing.map(m => m.label).join(' · ')}</div>
+    </div>
+  )
+}
+
+const money = (amount, currency) => `${currency || ''} ${Number(amount).toLocaleString('en-US')}`.trim()
+const statusLabel = (key) => AGREEMENT_STATUSES.find(s => s.key === key)?.label
+
+// The agreement (Dev, 2026-12-24: the CRM tracks all the agreements). Edited in place like the
+// Mandate file panel and saved through the browser-side updateLead.
+function AgreementCard({ lead, signedAt, personId, onSaved }) {
+  const [editing, setEditing] = useState(false)
+  const [form, setForm] = useState({})
+  const [saving, setSaving] = useState(false)
+  const [err, setErr] = useState(null)
+
+  const startEdit = () => {
+    setForm({
+      agreement_status: lead.agreement_status || '',
+      agreement_signed_on: lead.agreement_signed_on || '',
+      retainer_amount: lead.retainer_amount ?? '',
+      retainer_currency: lead.retainer_currency || '',
+      success_fee_terms: lead.success_fee_terms || '',
+      // The day they closed is the day they became a client, so it is the default start.
+      engagement_start_on: lead.engagement_start_on || (signedAt ? signedAt.slice(0, 10) : ''),
+      engagement_end_on: lead.engagement_end_on || '',
+    })
+    setErr(null); setEditing(true)
+  }
+
+  const save = async (e) => {
+    e.preventDefault()
+    const bad = agreementFieldsError(form)
+    if (bad) { setErr(bad); return }
+    const clean = normaliseAgreementFields(form)
+    if (clean.retainer_amount != null && !clean.retainer_currency) { setErr('Pick the currency for the retainer'); return }
+    setSaving(true); setErr(null)
+    try {
+      await updateLead(lead.id, clean, personId)
+      setEditing(false)
+      await onSaved()
+    } catch (e2) { setErr(e2.message) } finally { setSaving(false) }
+  }
+
+  const row = (label, node) => (
+    <div style={{ display: 'flex', gap: 8, padding: '4px 0' }}>
+      <span className="text-muted" style={{ width: 150, flex: '0 0 150px' }}>{label}</span>{node}
+    </div>
+  )
+  const empty = <span className="text-muted">not recorded yet</span>
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+
+  return (
+    <div className="card">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <h2 style={{ margin: 0 }}>Agreement</h2>
+        {!editing && <button type="button" className="btn" onClick={startEdit}>Edit</button>}
+      </div>
+      {!editing ? (
+        <div style={{ marginTop: 8 }}>
+          {row('Status', lead.agreement_status ? <strong>{statusLabel(lead.agreement_status)}</strong> : empty)}
+          {row('Signed on', lead.agreement_signed_on || empty)}
+          {row('Retainer', lead.retainer_amount != null ? `${money(lead.retainer_amount, lead.retainer_currency)} per month` : empty)}
+          {row('Success fee', lead.success_fee_terms || empty)}
+          {row('Engagement', lead.engagement_start_on || lead.engagement_end_on
+            ? `${lead.engagement_start_on || '?'} to ${lead.engagement_end_on || 'open-ended'}` : empty)}
+          {row('Service agreement', lead.service_agreement_url
+            ? <a href={lead.service_agreement_url} target="_blank" rel="noreferrer">Open</a>
+            : <span className="text-muted">not linked yet (add it under Mandate file)</span>)}
+        </div>
+      ) : (
+        <form onSubmit={save} style={{ marginTop: 8 }}>
+          <div className="form-group">
+            <label>Status</label>
+            <select value={form.agreement_status} onChange={set('agreement_status')}>
+              <option value="">Not set</option>
+              {AGREEMENT_STATUSES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+            </select>
+          </div>
+          <div className="form-group">
+            <label>Signed on</label>
+            <input type="date" value={form.agreement_signed_on} onChange={set('agreement_signed_on')} />
+          </div>
+          <div className="form-group">
+            <label>Retainer per month</label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input type="number" min="0" step="any" value={form.retainer_amount} onChange={set('retainer_amount')} placeholder="Amount" />
+              <select value={form.retainer_currency} onChange={set('retainer_currency')}>
+                <option value="">Currency</option>
+                {RETAINER_CURRENCIES.map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+          </div>
+          <div className="form-group">
+            <label>Success fee terms</label>
+            <textarea value={form.success_fee_terms} onChange={set('success_fee_terms')} placeholder="e.g. 2% of enterprise value on close" />
+          </div>
+          <div className="form-group">
+            <label>Engagement starts</label>
+            <input type="date" value={form.engagement_start_on} onChange={set('engagement_start_on')} />
+          </div>
+          <div className="form-group">
+            <label>Engagement ends (leave empty if open-ended)</label>
+            <input type="date" value={form.engagement_end_on} onChange={set('engagement_end_on')} />
+          </div>
+          {err && <div style={{ color: 'var(--danger-text)', marginBottom: 8 }}>{err}</div>}
+          <button className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>{' '}
+          <button type="button" className="btn" onClick={() => setEditing(false)}>Cancel</button>
+        </form>
+      )}
+    </div>
+  )
+}
+
+const NO_KPI_FORM = { name: '', set_by: 'client', target: '', unit: '', period: 'month' }
+
+// KPIs (Dev, 2026-12-24: "KPIs that they give us and us"). Two groups; the promise numbers card
+// above is the built-in "us" set and is not repeated here.
+function KpiCard({ lead, signedAt, kpis, readings, personId, onSaved }) {
+  const [adding, setAdding] = useState(false)
+  const [form, setForm] = useState(NO_KPI_FORM)
+  const [logging, setLogging] = useState(null) // { kpiId, actual, note }
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(null)
+  const today = istToday()
+  const fallbackStart = lead.engagement_start_on || (signedAt ? signedAt.slice(0, 10) : null)
+
+  const readingAt = (kpiId, start) => start ? readings.find(r => r.kpi_id === kpiId && r.period_start === start) : null
+  const perLabel = { month: 'a month', quarter: 'a quarter', engagement: 'the engagement' }
+
+  const run = async (fn) => {
+    setBusy(true); setErr(null)
+    try { await fn(); await onSaved() } catch (e) { setErr(e.message); return false } finally { setBusy(false) }
+    return true
+  }
+
+  const add = async (e) => {
+    e.preventDefault()
+    if (await run(() => addClientKpi(lead.id, form, personId))) { setForm(NO_KPI_FORM); setAdding(false) }
+  }
+  const saveLog = async (e, start) => {
+    e.preventDefault()
+    if (await run(() => logClientKpiReading(logging.kpiId, { periodStart: start, actual: logging.actual, note: logging.note }, personId))) setLogging(null)
+  }
+
+  const group = (title, setBy, blurb) => {
+    const rows = kpis.filter(k => k.set_by === setBy)
+    return (
+      <div style={{ marginBottom: 12 }}>
+        <div style={{ fontWeight: 600 }}>{title}</div>
+        {rows.length === 0 ? <p className="text-muted" style={{ margin: '4px 0 0' }}>{blurb}</p> : rows.map(k => {
+          const start = periodStartFor(k.period, today, fallbackStart)
+          const prev = previousPeriodStart(k.period, start)
+          const now = readingAt(k.id, start), before = readingAt(k.id, prev)
+          const unit = k.unit ? ` ${k.unit}` : ''
+          return (
+            <div key={k.id} style={{ padding: '6px 0', borderBottom: '1px solid var(--gray-100)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                <span><strong>{k.name}</strong>{' '}
+                  <span className="text-muted">{k.target != null ? `target ${Number(k.target)}${unit} per ${k.period}` : `no target, per ${k.period}`}</span></span>
+                <span>
+                  <button type="button" className="btn" disabled={busy} onClick={() => setLogging({ kpiId: k.id, actual: now?.actual ?? '', note: '' })}>Log</button>{' '}
+                  <button type="button" className="btn" disabled={busy} onClick={() => run(() => archiveClientKpi(k.id))}>Archive</button>
+                </span>
+              </div>
+              <div className="text-muted">
+                This {k.period === 'engagement' ? 'engagement' : k.period}: {now ? <strong style={{ color: 'inherit' }}>{Number(now.actual)}{unit}</strong> : 'not logged'}
+                {prev && <> · last {k.period}: {before ? `${Number(before.actual)}${unit}` : 'not logged'}</>}
+              </div>
+              {logging?.kpiId === k.id && (
+                <form onSubmit={(e) => saveLog(e, start)} style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
+                  <input type="number" step="any" required autoFocus placeholder={`Actual for ${perLabel[k.period]}`} value={logging.actual}
+                    onChange={e => setLogging({ ...logging, actual: e.target.value })} />
+                  <input placeholder="Note (optional)" value={logging.note} onChange={e => setLogging({ ...logging, note: e.target.value })} />
+                  <button className="btn btn-primary" disabled={busy}>Save</button>
+                  <button type="button" className="btn" onClick={() => setLogging(null)}>Cancel</button>
+                </form>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    )
+  }
+
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  return (
+    <div className="card">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <h2 style={{ margin: 0 }}>KPIs</h2>
+        {!adding && <button type="button" className="btn" onClick={() => { setForm(NO_KPI_FORM); setAdding(true) }}>Add KPI</button>}
+      </div>
+      <p className="text-muted" style={{ margin: '4px 0 10px' }}>The promise numbers below ("Against the promise") are our built-in KPIs; these are the extra ones.</p>
+      {group('Their KPIs for us', 'client', 'None yet. Ask the client what they will judge us on, and add it.')}
+      {group('Our KPIs', 'us', 'None yet beyond the promise numbers.')}
+      {adding && (
+        <form onSubmit={add}>
+          <div className="form-group">
+            <label>KPI name</label>
+            <input required value={form.name} onChange={set('name')} placeholder="e.g. Qualified owner conversations" />
+          </div>
+          <div className="form-group">
+            <label>Set by</label>
+            <select value={form.set_by} onChange={set('set_by')}>
+              <option value="client">The client (their KPI for us)</option>
+              <option value="us">Us</option>
+            </select>
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <div className="form-group"><label>Target</label><input type="number" step="any" value={form.target} onChange={set('target')} /></div>
+            <div className="form-group"><label>Unit</label><input value={form.unit} onChange={set('unit')} placeholder="deals, calls, %" /></div>
+            <div className="form-group"><label>Per</label>
+              <select value={form.period} onChange={set('period')}>{KPI_PERIODS.map(p => <option key={p} value={p}>{p}</option>)}</select>
+            </div>
+          </div>
+          <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Add'}</button>{' '}
+          <button type="button" className="btn" onClick={() => setAdding(false)}>Cancel</button>
+        </form>
+      )}
+      {err && <div style={{ color: 'var(--danger-text)', marginTop: 8 }}>{err}</div>}
+    </div>
+  )
+}
+
 function ClientDetail() {
   const { id } = useParams()
   const { people, currentPerson } = useApp()
@@ -214,7 +446,11 @@ function ClientDetail() {
         <div className="card" style={{ color: 'var(--danger-text)' }}>This lead is not at the Client stage (or is archived), so it is not on the Clients list.</div>
       )}
 
+      <MissingStrip missing={data.missing} />
+
       <MandateFilePanel lead={lead} personId={currentPerson?.id} onSaved={load} />
+
+      <AgreementCard lead={lead} signedAt={data.signed_at} personId={currentPerson?.id} onSaved={load} />
 
       <div className="tabs">
         {PERIODS.map(x => (
@@ -240,6 +476,8 @@ function ClientDetail() {
           </p>
         )}
       </div>
+
+      <KpiCard lead={lead} signedAt={data.signed_at} kpis={data.kpis} readings={data.readings} personId={currentPerson?.id} onSaved={load} />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 12 }}>
         <div className="card" style={{ marginBottom: 0 }}>
