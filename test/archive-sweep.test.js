@@ -124,11 +124,16 @@ describe('sweepCriteria', () => {
 
 // ---------------------------------------------------------------------------
 
+// Rows 3 and 4 must stay recent / scheduled relative to TODAY: runArchiveSweep
+// uses the real date with the default 60-day window. Fixed dates (2026-09-20,
+// 2026-10-01) rotted into the sweep band by December 2026 and broke CI.
+const daysFromNow = n => new Date(Date.now() + n * 86400000).toISOString()
+
 const ROWS = [
   { id: 1, stage: 'outreach', is_archived: false, last_activity_date: '2026-01-01T00:00:00Z', created_at: '2026-01-01T00:00:00Z', next_follow_up_date: null },
   { id: 2, stage: 'client', is_archived: false, last_activity_date: '2025-01-01T00:00:00Z', created_at: '2025-01-01T00:00:00Z', next_follow_up_date: null },
-  { id: 3, stage: 'responded', is_archived: false, last_activity_date: '2026-09-20T00:00:00Z', created_at: '2026-01-01T00:00:00Z', next_follow_up_date: null },
-  { id: 4, stage: 'warm_active', is_archived: false, last_activity_date: '2026-02-01T00:00:00Z', created_at: '2026-01-01T00:00:00Z', next_follow_up_date: '2026-10-01' }
+  { id: 3, stage: 'responded', is_archived: false, last_activity_date: daysFromNow(-5), created_at: '2026-01-01T00:00:00Z', next_follow_up_date: null },
+  { id: 4, stage: 'warm_active', is_archived: false, last_activity_date: '2026-02-01T00:00:00Z', created_at: '2026-01-01T00:00:00Z', next_follow_up_date: daysFromNow(30).slice(0, 10) }
 ]
 
 function dbServing(rows) {
