@@ -15,7 +15,8 @@ const CATEGORIES = {
   sellers: { label: 'Indian Sellers', icon: '🏪', color: '#f97316' },
   sops: { label: 'Sales SOPs', icon: '📘', color: '#0ea5e9' },
   sops_sellers: { label: 'Seller SOPs (retired)', icon: '📗', color: '#16a34a' },
-  sops_analysts: { label: 'Analyst SOPs', icon: '📙', color: '#d97706' }
+  sops_analysts: { label: 'Analyst SOPs', icon: '📙', color: '#d97706' },
+  sops_case_studies: { label: 'Case studies (managers)', icon: '🔒', color: 'var(--primary)' }
 }
 
 function Help() {
@@ -151,7 +152,8 @@ function Help() {
           >
             All Topics
           </button>
-          {Object.entries(CATEGORIES).map(([key, cat]) => (
+          {/* A restricted category's chip shows only to someone the database lets read it (migration 077). */}
+          {Object.entries(CATEGORIES).filter(([key]) => key !== 'sops_case_studies' || articles.some(a => a.category === key)).map(([key, cat]) => (
             <button
               key={key}
               className={`filter-chip ${selectedCategory === key ? 'active' : ''}`}

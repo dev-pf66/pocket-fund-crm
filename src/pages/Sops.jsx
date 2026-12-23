@@ -6,7 +6,9 @@ import { BookOpen, ChevronDown, ChevronRight } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useApp } from '../App'
 import { isAdminUser } from '../lib/admin'
-import { SOP_TABS, sopTab } from '../lib/sops'
+import { visibleTabs, sopTab, SOP_EDITOR_LABEL } from '../lib/sops'
+import { getHiddenHelpCategories } from '../lib/api/sopAccess'
+import SopAccessPanel from '../components/SopAccessPanel'
 
 /**
  * SOPs (Dev, 2026-12-10): "add SOP docs into the sales CRM ... for the
@@ -15,7 +17,9 @@ import { SOP_TABS, sopTab } from '../lib/sops'
  *
  * Stored as crm_help_articles with category 'sops', so admins write and edit
  * them in the existing Help editor (/help/admin) and nothing new has to be
- * kept in sync. Everyone can read them here.
+ * kept in sync. Everyone can read them here, except a tab an admin has
+ * limited (Dev, 2026-12-24): the database hides it (migration 077) and the
+ * tab only appears once crm_hidden_help_categories() says it may.
  */
 function Sops() {
   const { currentPerson } = useApp()
@@ -25,7 +29,12 @@ function Sops() {
   const [open, setOpen] = useState({})
   // Sales | Analysts (Dev, 2026-12-24; was Buyers | Sellers from 2026-12-12). The tab is in the URL so /sops?tab=analysts can be shared.
   const [params, setParams] = useSearchParams()
-  const tab = sopTab(params.get('tab'))
+  const [hidden, setHidden] = useState(null)
+  useEffect(() => {
+    getHiddenHelpCategories().then(setHidden).catch(() => setHidden(null))
+  }, [])
+  const tabs = visibleTabs(hidden)
+  const tab = sopTab(params.get('tab'), tabs)
 
   const current = loaded.category === tab.category
   const articles = current ? loaded.articles : null
@@ -50,11 +59,11 @@ function Sops() {
         {isAdmin && <Link to="/help/admin" className="btn btn-secondary">Write or edit SOPs</Link>}
       </div>
       <div className="filter-chips" style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-        {SOP_TABS.map(t => (
+        {tabs.map(t => (
           <button
             key={t.key}
             className={`filter-chip ${t.key === tab.key ? 'active' : ''}`}
-            onClick={() => setParams(t.key === SOP_TABS[0].key ? {} : { tab: t.key })}
+            onClick={() => setParams(t.key === tabs[0].key ? {} : { tab: t.key })}
           >
             {t.label}
           </button>
@@ -62,8 +71,9 @@ function Sops() {
       </div>
       <p style={{ color: 'var(--text-muted)', marginTop: '8px' }}>
         {tab.blurb}
-        {isAdmin && ` To add one: Write or edit SOPs → New article → category "${tab.key === 'analysts' ? 'Analyst SOPs' : 'Sales SOPs'}".`}
+        {isAdmin && ` To add one: Write or edit SOPs → New article → category "${SOP_EDITOR_LABEL[tab.category] || tab.label}".`}
       </p>
+      {isAdmin && <SopAccessPanel category={tab.category} label={tab.label} currentPersonId={currentPerson?.id} />}
 
       <div className="card">
         {error && <div style={{ color: 'var(--danger-text)' }}>Could not load the SOPs: {error.message}</div>}
