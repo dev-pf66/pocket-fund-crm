@@ -22,16 +22,22 @@
  * crm_hidden_help_categories() function behind the crm_help_articles read
  * policy). The `restricted` flag here only keeps the tab out of view until
  * the database says the reader may see it. It is not the lock.
+ *
+ * Managers (Dev, 2026-12-24): the analyst Levels 11 to 14, "keep them managers only", "managers are
+ * not admins", "dev, pushkar, aum, siddhant is managers". Migration 078 added the 'named' audience:
+ * only the people granted it, admins included only if granted. The case studies are 'named' too.
  */
 export const SOP_CATEGORY = 'sops'
 export const SELLER_SOP_CATEGORY = 'sops_sellers' // retired from the tabs 2026-12-24, rows kept
 export const ANALYST_SOP_CATEGORY = 'sops_analysts'
 export const CASE_STUDY_CATEGORY = 'sops_case_studies'
+export const MANAGER_SOP_CATEGORY = 'sops_managers'
 
 export const SOP_TABS = [
   { key: 'sales', label: 'Sales', category: SOP_CATEGORY, blurb: 'How we win clients: who we are, outreach, calls and closing.' },
   { key: 'analysts', label: 'Analysts', category: ANALYST_SOP_CATEGORY, blurb: 'How analysts deliver for clients: day one, the target list, outreach to owners, seller calls, deal to close, then working with buy-side clients from the first meeting, with the meeting templates.' },
-  { key: 'case-studies', label: 'Case studies', category: CASE_STUDY_CATEGORY, restricted: true, blurb: 'Our own cases: where we got it wrong, how we recovered, and the common client problems, questions and objections. Managers and admins only.' },
+  { key: 'case-studies', label: 'Case studies', category: CASE_STUDY_CATEGORY, restricted: true, blurb: 'Our own cases: where we got it wrong, how we recovered, and the common client problems, questions and objections. Managers only.' },
+  { key: 'managers', label: 'Managers', category: MANAGER_SOP_CATEGORY, restricted: true, blurb: 'Analyst Levels 11 to 14: run a mandate, manage analysts, run the client relationship, build mandates. Managers only.' },
 ]
 
 /** The editor's name for each tab's category, for the admin hint. */
@@ -39,6 +45,7 @@ export const SOP_EDITOR_LABEL = {
   [SOP_CATEGORY]: 'Sales SOPs',
   [ANALYST_SOP_CATEGORY]: 'Analyst SOPs',
   [CASE_STUDY_CATEGORY]: 'Case studies (managers)',
+  [MANAGER_SOP_CATEGORY]: 'Manager SOPs (Levels 11 to 14)',
 }
 
 /**

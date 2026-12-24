@@ -2,7 +2,8 @@
  * Who reads each SOP tab (Dev, 2026-12-24: "which I can manage who has access to what").
  *
  * The rule lives in the database, migration 077: a category is 'everyone' (the default, also when
- * it has no row) or 'granted' (admins plus the people granted it). crm_hidden_help_categories()
+ * it has no row), 'granted' (admins plus the people granted it) or, since migration 078, 'named' (only
+ * the people granted it, admins included only if granted; only a granted admin can change it). crm_hidden_help_categories()
  * returns what the caller may not read, and the crm_help_articles read policy filters on it.
  * Only admins can write these two tables. A grant is revoked by stamping revoked_at, never deleted.
  */
@@ -15,7 +16,7 @@ export async function getHiddenHelpCategories() {
   return Array.isArray(data) ? data : []
 }
 
-/** 'everyone' or 'granted' for a category; no row means everyone. */
+/** 'everyone', 'granted' or 'named' for a category; no row means everyone. */
 export async function getCategoryAudience(category) {
   const { data, error } = await supabase
     .from('crm_help_category_access')
@@ -27,7 +28,7 @@ export async function getCategoryAudience(category) {
 }
 
 export async function setCategoryAudience(category, audience, byPersonId) {
-  if (!['everyone', 'granted'].includes(audience)) throw new Error(`unknown audience: ${audience}`)
+  if (!['everyone', 'granted', 'named'].includes(audience)) throw new Error(`unknown audience: ${audience}`)
   const { error } = await supabase
     .from('crm_help_category_access')
     .upsert({ category, audience, updated_by: byPersonId ?? null, updated_at: new Date().toISOString() }, { onConflict: 'category' })
