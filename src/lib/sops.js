@@ -30,7 +30,7 @@ export const CASE_STUDY_CATEGORY = 'sops_case_studies'
 
 export const SOP_TABS = [
   { key: 'sales', label: 'Sales', category: SOP_CATEGORY, blurb: 'How we win clients: who we are, outreach, calls and closing.' },
-  { key: 'analysts', label: 'Analysts', category: ANALYST_SOP_CATEGORY, blurb: 'How analysts deliver for clients: day one, the target list, outreach to owners, seller calls, and deal to close.' },
+  { key: 'analysts', label: 'Analysts', category: ANALYST_SOP_CATEGORY, blurb: 'How analysts deliver for clients: day one, the target list, outreach to owners, seller calls, deal to close, then working with buy-side clients from the first meeting, with the meeting templates.' },
   { key: 'case-studies', label: 'Case studies', category: CASE_STUDY_CATEGORY, restricted: true, blurb: 'Our own cases: where we got it wrong, how we recovered, and the common client problems, questions and objections. Managers and admins only.' },
 ]
 
