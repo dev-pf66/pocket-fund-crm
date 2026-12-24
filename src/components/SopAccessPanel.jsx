@@ -5,8 +5,9 @@ import { getCategoryAudience, setCategoryAudience, getCategoryGrantIds, setCateg
 
 /**
  * Admin-only: who reads this SOP tab (Dev, 2026-12-24: "which I can manage who has access to
- * what"). Everyone, or admins plus the people ticked here. The database enforces it (migration
- * 077); this panel only writes the two access tables, which only an admin can write.
+ * what"). Everyone, admins plus the people ticked here, or only the people ticked here (admins
+ * included only if ticked, migration 078). The database enforces it; this panel only writes the two
+ * access tables. On an 'only the people ticked' tab, only a ticked admin can change anything.
  */
 export default function SopAccessPanel({ category, label, currentPersonId }) {
   const [state, setState] = useState({ category: null, audience: null, grants: [], people: [], error: null })
@@ -24,7 +25,8 @@ export default function SopAccessPanel({ category, label, currentPersonId }) {
   }, [category])
 
   const ready = state.category === category && state.audience !== null
-  const restricted = state.audience === 'granted'
+  const restricted = state.audience === 'granted' || state.audience === 'named'
+  const named = state.audience === 'named'
 
   async function changeAudience(audience) {
     setSaving(true)
@@ -56,7 +58,7 @@ export default function SopAccessPanel({ category, label, currentPersonId }) {
         onClick={() => setOpen(o => !o)}
         style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontWeight: 600, color: 'var(--text)' }}
       >
-        <Lock size={16} /> Who can read {label}: {ready ? (restricted ? 'admins and the people picked' : 'everyone') : '…'}
+        <Lock size={16} /> Who can read {label}: {ready ? (named ? 'only the people picked' : restricted ? 'admins and the people picked' : 'everyone') : '…'}
       </button>
       {open && (
         <div style={{ marginTop: '10px' }}>
@@ -65,19 +67,20 @@ export default function SopAccessPanel({ category, label, currentPersonId }) {
             <>
               <div style={{ display: 'flex', gap: '16px', marginBottom: '10px' }}>
                 <label><input type="radio" name={`aud-${category}`} checked={!restricted} disabled={saving} onChange={() => changeAudience('everyone')} /> Everyone</label>
-                <label><input type="radio" name={`aud-${category}`} checked={restricted} disabled={saving} onChange={() => changeAudience('granted')} /> Admins and the people I pick</label>
+                <label><input type="radio" name={`aud-${category}`} checked={restricted && !named} disabled={saving} onChange={() => changeAudience('granted')} /> Admins and the people I pick</label>
+                <label><input type="radio" name={`aud-${category}`} checked={named} disabled={saving} onChange={() => changeAudience('named')} /> Only the people I pick</label>
               </div>
               {restricted && (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '6px' }}>
                   {state.people.map(p => (
-                    <label key={p.id} style={{ color: p.is_admin ? 'var(--text-muted)' : 'var(--text)' }}>
+                    <label key={p.id} style={{ color: p.is_admin && !named ? 'var(--text-muted)' : 'var(--text)' }}>
                       <input
                         type="checkbox"
-                        disabled={saving || p.is_admin}
-                        checked={p.is_admin || state.grants.includes(p.id)}
+                        disabled={saving || (p.is_admin && !named)}
+                        checked={(p.is_admin && !named) || state.grants.includes(p.id)}
                         onChange={e => toggle(p.id, e.target.checked)}
                       />{' '}
-                      {p.name}{p.is_admin ? ' (admin, always)' : ''}
+                      {p.name}{p.is_admin && !named ? ' (admin, always)' : ''}
                     </label>
                   ))}
                 </div>

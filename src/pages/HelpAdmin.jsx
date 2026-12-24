@@ -20,7 +20,9 @@ const CATEGORIES = [
   // Analyst SOPs (Dev, 2026-12-24): the Analysts tab on /sops.
   { value: 'sops_analysts', label: '📙 Analyst SOPs' },
   // Case studies (Dev, 2026-12-24): managers and admins only, enforced by migration 077.
-  { value: 'sops_case_studies', label: '🔒 Case studies (managers)' }
+  { value: 'sops_case_studies', label: '🔒 Case studies (managers)' },
+  // Manager SOPs (Dev, 2026-12-24): analyst Levels 11 to 14, managers only, enforced by migration 078.
+  { value: 'sops_managers', label: '🔒 Manager SOPs (Levels 11 to 14)' }
 ]
 
 const EMPTY_ARTICLE = {

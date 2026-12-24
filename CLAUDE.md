@@ -98,6 +98,14 @@ Unlike marseille, this worktree is simple: `origin` = github.com/dev-pf66/pocket
     sales / 10 help rows, edit 0, delete 0, `make_self_admin` 42501, own-name edit 1, hidden = 1. Admin 1 reads
     all and writes. anon: 42501 on read and delete. Reads 0.5–6 ms. The probe needs an `email` claim here
     (`current_person_id()` reads `auth.jwt()->>'email'`), unlike the tracker.
+  - **Migration 078 (2026-12-24): the 'named' audience and the Managers tab.** Dev: *"keep them managers only"*,
+    *"managers are not admins"*, *"dev, pushkar, aum, siddhant is managers"*. A `named` category is hidden from
+    everyone without a live grant, **admins included** (`help_admin_all` now stops at the caller's hidden
+    categories too). Only a granted admin can change a `named` category's audience or grants
+    (`crm_can_manage_help_category()`), so an admin off the list cannot grant himself in. `sops_case_studies`
+    and `sops_managers` (analyst Levels 11 to 14, the Managers tab) are `named`, granted to people 1, 2, 9, 24.
+    Probed rolled back before apply: Gaurav (6, admin) 0 case rows, edit 0, self-grant 42501, open-tab 0 rows,
+    sees 0 grants; non-admins 5, 10, 11: 0; managers 88; anon 42501. Don't widen it back to "admins see all".
   - Not changed, noted: anon and authenticated still hold TRUNCATE on 36 tables. PostgREST has no TRUNCATE,
     so it is not reachable over the API.
 - `crm_investors` RLS is deliberately "Allow all access" (open to the team as the shared contact book) — do not "fix" it.

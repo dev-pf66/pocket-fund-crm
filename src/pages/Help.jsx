@@ -16,7 +16,8 @@ const CATEGORIES = {
   sops: { label: 'Sales SOPs', icon: '📘', color: '#0ea5e9' },
   sops_sellers: { label: 'Seller SOPs (retired)', icon: '📗', color: '#16a34a' },
   sops_analysts: { label: 'Analyst SOPs', icon: '📙', color: '#d97706' },
-  sops_case_studies: { label: 'Case studies (managers)', icon: '🔒', color: 'var(--primary)' }
+  sops_case_studies: { label: 'Case studies (managers)', icon: '🔒', color: 'var(--primary)' },
+  sops_managers: { label: 'Manager SOPs', icon: '🔒', color: 'var(--primary)' }
 }
 
 function Help() {
