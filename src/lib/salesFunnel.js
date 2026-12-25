@@ -6,13 +6,17 @@
  * are we doing, how many of those are converted into proposals, and how can we
  * improve that ... how many clients ... and partners." Same day: "Proposals
  * not be followed up on is terrible. That should not happen." That ruling is
- * PROPOSAL_FOLLOW_UP_DAYS: an open proposal with no touch for 7 days is red.
+ * PROPOSAL_FIRST_FOLLOW_UP_DAYS and PROPOSAL_FOLLOW_UP_DAYS. Dev, 2026-12-25: "Once a proposal goes out,
+ * we should definitely follow up within 3 days, right? And then after a week after that, 5 to 10
+ * days, generally a week." So an open proposal with no follow-up yet is red 3 days after it was
+ * sent, and after a follow-up it is red 7 days after the last one.
  *
  * Nothing here reads the database. Loaders live in src/lib/api/sales.js.
  */
 
 import { canonicalStage, isMeetingHeld, isConversationHeld } from './meetingCounts.js'
 
+export const PROPOSAL_FIRST_FOLLOW_UP_DAYS = 3
 export const PROPOSAL_FOLLOW_UP_DAYS = 7
 export const PROFILE_STALE_DAYS = 14
 export const REPLY_STALE_DAYS = 2 // working-day-ish: a reply gets a next step within 2 days
@@ -70,9 +74,14 @@ const inRange = (ts, start, end) => {
   return (!start || d >= start) && (!end || d <= end)
 }
 
-/** Open, and no touch for 7+ days. Won/lost/parked are never overdue. */
+/**
+ * Open and late for its next follow-up. No follow-up yet (touch_count 0): 3+ days since it was sent.
+ * After a follow-up: 7+ days since the last one. Won/lost/parked are never overdue.
+ */
 export function isProposalOverdue(p, now = new Date()) {
-  return p?.status === 'open' && daysSince(p.last_touch_at || p.sent_at, now) >= PROPOSAL_FOLLOW_UP_DAYS
+  if (p?.status !== 'open') return false
+  if (!(p.touch_count > 0)) return daysSince(p.sent_at || p.last_touch_at, now) >= PROPOSAL_FIRST_FOLLOW_UP_DAYS
+  return daysSince(p.last_touch_at || p.sent_at, now) >= PROPOSAL_FOLLOW_UP_DAYS
 }
 
 /** A held meeting (meetingCounts.js owns the definition, no-shows excluded). */

@@ -69,7 +69,7 @@ export async function createProposal(fields, currentPersonId) {
   return data
 }
 
-/** A follow-up on a proposal: resets the 7-day clock and logs it on the lead. */
+/** A follow-up on a proposal: starts the 7-day clock to the next one (the first is due 3 days after sending) and logs it on the lead. */
 export async function touchProposal(id, { note = '', next_follow_up_date = null } = {}, currentPersonId) {
   const { data: p, error: e1 } = await supabase.from('crm_proposals').select('id, lead_id, touch_count, status').eq('id', id).single()
   if (e1) throw e1
