@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   isProposalOverdue, funnelCounts, firstMeetingByLead, buildBriefing, goalProgress, monthBounds,
-  DEFAULT_PROPOSAL_TERMS, PROPOSAL_FOLLOW_UP_DAYS,
+  DEFAULT_PROPOSAL_TERMS, PROPOSAL_FOLLOW_UP_DAYS, PROPOSAL_FIRST_FOLLOW_UP_DAYS,
 } from '../src/lib/salesFunnel.js'
 import { isMeetingHeld } from '../src/lib/meetingCounts.js'
 import { normaliseGoals } from '../src/lib/api/sales.js'
@@ -16,9 +16,16 @@ describe('the rulings are pinned', () => {
     expect(DEFAULT_PROPOSAL_TERMS).toEqual({ retainer_usd: 2500, min_months: 3, success_fee_pct: 3 })
   })
   it('every proposal is followed up: 7 days without a touch is overdue', () => {
+    // Dev, 2026-12-25: first follow-up within 3 days of sending, then about a week after that.
+    expect(PROPOSAL_FIRST_FOLLOW_UP_DAYS).toBe(3)
     expect(PROPOSAL_FOLLOW_UP_DAYS).toBe(7)
-    expect(isProposalOverdue({ status: 'open', last_touch_at: daysAgo(7) }, NOW)).toBe(true)
-    expect(isProposalOverdue({ status: 'open', last_touch_at: daysAgo(6) }, NOW)).toBe(false)
+    // no follow-up yet: red from day 3 after sending
+    expect(isProposalOverdue({ status: 'open', touch_count: 0, sent_at: daysAgo(3), last_touch_at: daysAgo(1) }, NOW)).toBe(true)
+    expect(isProposalOverdue({ status: 'open', touch_count: 0, sent_at: daysAgo(2), last_touch_at: daysAgo(2) }, NOW)).toBe(false)
+    expect(isProposalOverdue({ status: 'open', last_touch_at: daysAgo(3) }, NOW)).toBe(true)
+    // after a follow-up: red 7 days after the last one
+    expect(isProposalOverdue({ status: 'open', touch_count: 1, sent_at: daysAgo(20), last_touch_at: daysAgo(7) }, NOW)).toBe(true)
+    expect(isProposalOverdue({ status: 'open', touch_count: 1, sent_at: daysAgo(20), last_touch_at: daysAgo(6) }, NOW)).toBe(false)
   })
   it('closed proposals are never overdue', () => {
     for (const status of ['won', 'lost', 'parked']) {

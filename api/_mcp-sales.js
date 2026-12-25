@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import * as app from './_app.js'
 import {
-  PROPOSAL_REASONS, MEETING_OUTCOMES, LEAD_SOURCES, GOAL_METRICS, TEAM_OPTIONS, PROPOSAL_FOLLOW_UP_DAYS,
+  PROPOSAL_REASONS, MEETING_OUTCOMES, LEAD_SOURCES, GOAL_METRICS, TEAM_OPTIONS, PROPOSAL_FOLLOW_UP_DAYS, PROPOSAL_FIRST_FOLLOW_UP_DAYS,
 } from '../src/lib/salesFunnel.js'
 
 // The December sales funnel in the Claude connector (Dev, 2026-12-09): log
@@ -18,7 +18,7 @@ export const BRIEFING_INSTRUCTIONS =
   'After start_session, the result includes that person\'s briefing. Walk them through it ONE item at a time, in order: ' +
   '(1) profile_check, if present — confirm or fix their team, what they are working on and their goals, then call update_my_profile; ' +
   '(2) their goals and this month\'s funnel, in one or two lines; ' +
-  `(3) open proposals, overdue ones first (no touch for ${PROPOSAL_FOLLOW_UP_DAYS}+ days is overdue: Dev's rule is that every proposal is followed up); ` +
+  `(3) open proposals, overdue ones first (overdue = no follow-up ${PROPOSAL_FIRST_FOLLOW_UP_DAYS}+ days after sending, or ${PROPOSAL_FOLLOW_UP_DAYS}+ days since the last follow-up: Dev's rule is follow up within 3 days, then about a week, then weekly); ` +
   '(4) booked meetings with no outcome; (5) replies waiting; (6) leads they added in the last 7 days — anything to update?; (7) partners not touched. ' +
   'For each item ask a short, specific question ("Swangrove\'s proposal has had no touch for 20 days — any update?"), then LOG the answer with the matching tool ' +
   '(touch_proposal, close_proposal, log_meeting, log_proposal, update_lead, update_partner, log_activity). Do not dump the whole briefing as a list. ' +
