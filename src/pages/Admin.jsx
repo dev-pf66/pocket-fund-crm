@@ -6,6 +6,7 @@ import { getLeadTypeOptions, addLeadTypeOption, deleteLeadTypeOption, getFieldOp
 import { useToast } from '../components/Toast'
 import StalenessSettings from '../components/StalenessSettings'
 import TagManager from '../components/TagManager'
+import InviteTeammate from '../components/InviteTeammate'
 import { Shield, Users as UsersIcon, Trash2, ShieldCheck, ShieldOff, Tag, Plus, List, KeyRound, Archive, ArchiveRestore, Target } from 'lucide-react'
 import { isAdminUser } from '../lib/admin'
 
@@ -692,6 +693,8 @@ function Admin() {
       <FieldOptionsSection title="Deal Size Options" fieldName="deal_size" hint="Shown in the outreach log — target deal value." />
       <FieldOptionsSection title="Location Options" fieldName="location" hint="Shown in the outreach log — where the lead is based." />
       <FieldOptionsSection title="Lead Source Options" fieldName="lead_source" hint="Shown in the outreach log — how you found the lead." />
+
+      <InviteTeammate onInvited={person => { setUsers(prev => [...prev, person]); refreshPeople?.() }} />
 
       {/* Users */}
       <div className="card" style={{ padding: '20px' }}>
