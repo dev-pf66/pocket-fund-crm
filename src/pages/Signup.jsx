@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { signUpWithEmail } from '../lib/supabase'
+import { signupErrorMessage } from '../lib/signupError'
 
 function Signup() {
   const navigate = useNavigate()
@@ -26,7 +27,7 @@ function Signup() {
       }, 2000)
     } catch (err) {
       console.error('Signup error:', err)
-      setError(err.message)
+      setError(signupErrorMessage(err.message))
     } finally {
       setLoading(false)
     }
@@ -50,7 +51,7 @@ function Signup() {
     <div className="login-page">
       <div className="login-card">
         <h1>Create Account</h1>
-        <p>Pocket Fund CRM</p>
+        <p>Invite only. Use the email your admin added.</p>
 
         <form onSubmit={handleSubmit} className="login-form">
           <div className="form-group">

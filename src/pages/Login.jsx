@@ -113,9 +113,9 @@ function Login({ redirectTo = '/dashboard' }) {
         </form>
 
         <div style={{ textAlign: 'center', marginTop: '1rem' }}>
-          <span style={{ color: 'var(--text-muted)' }}>Don't have an account? </span>
+          <span style={{ color: 'var(--text-muted)' }}>Been invited? </span>
           <Link to="/signup" style={{ color: 'var(--primary)', textDecoration: 'none' }}>
-            Create one
+            Set up your login
           </Link>
         </div>
       </div>

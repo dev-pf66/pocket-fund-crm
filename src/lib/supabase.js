@@ -82,6 +82,19 @@ export async function getPeople() {
   return data || []
 }
 
+// Invite = add to the team list. The database only lets a listed email create a
+// login (migration 080); RLS lets only an admin add someone else.
+export async function invitePerson(name, email) {
+  const { data, error } = await supabase
+    .from('people')
+    .insert([{ name: name.trim(), email: email.trim().toLowerCase() }])
+    .select()
+    .single()
+  if (error?.code === '23505') throw new Error('That email is already on the team list. If they are archived, unarchive them below.')
+  if (error) throw error
+  return data
+}
+
 export async function setUserAdmin(id, isAdmin) {
   const { data, error } = await supabase
     .from('people')
